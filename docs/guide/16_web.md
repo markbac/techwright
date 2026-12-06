@@ -108,7 +108,7 @@ The editor is CodeMirror 6, built into the package with techwright's own Markdow
 - **Folding.** The arrows beside the line numbers fold headings, fences, `[[IF:]]` to `[[ENDIF]]`, `[[BLOCK:]]` to `[[ENDBLOCK]]`, `[[LANDSCAPE]]` to `[[PORTRAIT]]`, tables and `:::` divs.
 - **Snippets.** Start typing a snippet's name, such as `note`, `listtable`, `mermaid` or `if`, and choose it from the list. The snippets are the VS Code extension's. Tab moves to the next place to fill in.
 - **Keys.** Ctrl+S saves, Ctrl+F finds and replaces (or **Find** in the editor's bar), Ctrl+Z undoes, Tab indents a selection.
-- **Structurizr DSL.** A `.dsl` file has its own highlighting, folding of `{ … }` blocks and snippets, a diagrams preview, Lint with the model checks at their lines, **Arrange views** in Structurizr Local, and **Model changes** in its history. See [In techwright web](06_c4.md#in-techwright-web).
+- **Structurizr DSL.** A `.dsl` file has its own highlighting, folding of `{ … }` blocks and snippets, and a diagrams preview. Lint shows the model checks at their lines, **Arrange views** opens Structurizr Local, and its history has **Model changes**. See [In techwright web](06_c4.md#in-techwright-web).
 
 ## Live editing
 

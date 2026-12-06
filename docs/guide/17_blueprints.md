@@ -123,8 +123,8 @@ the blueprint's place.
 Johnny.Decimal gives every page a short ID that says where it is. A space has at most ten **areas**, folders named
 for their range of categories (`10-19 Finance`), each with at most ten **categories** (`11 Contracts`), each holding
 pages with an ID (`11.04 Office lease.md`, `id: "11.04"`). Make a page in a category's folder, with **New page of
-type…** or `techwright new --page note --title "Office lease"`: it is named and given the category's next ID, which
-is recorded at once in `doc-numbers.yml`, under `ids`, apart from document numbers. Commit the register with the page
+type…** or `techwright new --page note --title "Office lease"`. It is named and given the category's next ID. The
+ID is recorded at once in `doc-numbers.yml`, under `ids`, apart from document numbers. Commit the register with the page
 so that two people cannot take the same ID without a merge conflict. Lint reports an ID given to two pages, and the
 index page lists every page by ID with a query.
 
@@ -200,9 +200,10 @@ only pages of those types.
 
 Two more rule types check what a page says:
 
-- A `content` rule has `steps: required` (the page needs a numbered list) or `steps: forbidden`,
-  `max_paragraph_words` (a paragraph of prose longer than this is reported; lists, tables and code are not prose)
-  and `required_pattern` (a regular expression a line of the page must match, or a heading with text under it).
+- A `content` rule has `steps: required` (the page needs a numbered list) or `steps: forbidden`. It may also have
+  `max_paragraph_words`: a paragraph of prose longer than this is reported, and lists, tables and code are not
+  prose. And `required_pattern`: a regular expression a line of the page must match, or a heading with text under
+  it.
 - A `unique` rule names a front matter `field`. A value of it (or of its list) given to more than one page below the
   rule's folder, or the project, is reported on each, with the others named.
 
