@@ -30,7 +30,7 @@ OPTIONS: dict[str, tuple[str, ...]] = {
     "documents": ("documents", "title", "link"),
     "toc": ("*document", "title", "depth"),
     "adr-index": ("*source", "title"),
-    "requirements": ("*sources", "pattern", "title"),
+    "requirements": ("*sources", "pattern", "title", "fields", "tests"),
     "openapi": ("*source", "title", "engine", "html", "validate", "ruleset", "samples", "heading_offset"),
     "asyncapi": ("*source", "title", "engine", "html", "heading_offset"),  # the AsyncAPI parser always validates
     "python-api": ("*source", "title", "private"),
@@ -38,7 +38,9 @@ OPTIONS: dict[str, tuple[str, ...]] = {
     "command": ("*run", "timeout"),
     "python": ("*callable",),
     "coverage": ("source", "by", "chapters", "types", "topic", "stub_words", "title"),
+    "c4": ("*source", "levels", "systems", "diagrams", "heading_offset"),
 }
+C4_DIAGRAMS = ("plantuml", "mermaid", "none")
 COVERAGE_STUB_WORDS = 30  # a page with fewer words than this, or `status: stub`, is a stub
 DIAGRAM_LANGUAGES = {
     ".mmd": "mermaid",
@@ -229,14 +231,38 @@ def _under_heading(tree: n.Document, title: str) -> str | None:
 
 
 def requirements(spec: GeneratorSpec, project: ProjectConfig) -> str:
-    """A traceability table: each requirement identifier (``pattern``, default letters, a hyphen and two or more digits, such as FR-001), where it is
-    defined (the first cell of a table row or a heading) and every other file and line that refers to it."""
+    """A traceability table: each requirement identifier (``pattern``, default letters, a hyphen and two or more
+    digits, such as FR-001), where it is defined (the ``id`` in a page's front matter, the first cell of a table
+    row, or a heading) and every other file and line that refers to it.
+
+    ``fields`` adds columns from the front matter of the page that defines each one (such as ``status``), and two
+    worked out from that page: ``elements``, its ``[[c4:…]]`` links, and ``links``, the pages it links to.
+    ``tests`` names files (patterns too) whose references count as tests, in a column of their own; then the table
+    is led by a count of the requirements, by status, and of those with no test."""
+    from techwright import wiki
+    from techwright.lint.structure import front_matter
+
     pattern = re.compile(spec.options.get("pattern", r"\b[A-Z][A-Z0-9]*-\d{2,}\b"))
+    fields = [str(f) for f in spec.options.get("fields") or []]
     defined: dict[str, tuple[Path, int]] = {}
+    details: dict[str, dict] = {}
     refs: dict[str, list[tuple[Path, int]]] = {}
     for file in _files(spec, project, "sources"):
+        if file == spec.output.resolve():
+            continue  # its own page, when a pattern finds it
         if not file.is_file():
             raise GeneratorError(f"{file} is not there")
+        text = file.read_text(encoding="utf-8-sig")
+        meta, places = front_matter(text)
+        own = str(meta.get("id") or "").strip()
+        if own and pattern.fullmatch(own) and own not in defined:
+            defined[own] = (file, places.get("id", 1))
+            page_links = list(wiki.links(text))
+            details[own] = {
+                **meta,
+                "elements": [link.element for link in page_links if link.element],
+                "links": [link.page for link in page_links if not link.space and not link.element],
+            }
         tree = _parsed(file)
         for node in n.walk(tree):
             if isinstance(node, n.TableRow) and not node.header and node.children:
@@ -245,19 +271,53 @@ def requirements(spec: GeneratorSpec, project: ProjectConfig) -> str:
             elif isinstance(node, n.Heading):
                 for match in pattern.finditer(n.plain_text(node.children)):
                     defined.setdefault(match.group(0), (file, node.line))
-        for number, line in enumerate(file.read_text(encoding="utf-8-sig").splitlines(), start=1):
+        for number, line in enumerate(text.splitlines(), start=1):
             for match in pattern.finditer(line):
                 refs.setdefault(match.group(0), []).append((file, number))
+    tested: dict[str, list[tuple[Path, int]]] = {}
+    for file in _files(spec, project, "tests") if spec.options.get("tests") else []:
+        if file.is_file():
+            for number, line in enumerate(file.read_text(encoding="utf-8-sig", errors="replace").splitlines(), 1):
+                for match in pattern.finditer(line):
+                    tested.setdefault(match.group(0), []).append((file, number))
 
     def place(file: Path, line: int) -> str:
         return f"[{file.name}:{line}]({_link(spec, file)})"
 
+    def shown(value: Any) -> str:
+        if isinstance(value, list):
+            return ", ".join(str(v) for v in value)
+        return "" if value is None else str(value)
+
+    testing = bool(spec.options.get("tests"))
     rows = []
-    for ident in sorted(set(defined) | set(refs), key=_natural):
+    for ident in sorted(set(defined) | set(refs) | set(tested), key=_natural):
         home = defined.get(ident)
         others = [place(f, line) for f, line in refs.get(ident, []) if (f, line) != home]
-        rows.append([ident, place(*home) if home else "not defined", ", ".join(others) or "none"])
-    return _heading(spec, "Traceability") + _table(["Requirement", "Defined", "Referred to"], rows)
+        row = [ident, place(*home) if home else "not defined"]
+        row += [shown(details.get(ident, {}).get(name)) for name in fields]
+        row.append(", ".join(others) or "none")
+        if testing:
+            row.append(", ".join(place(f, line) for f, line in tested.get(ident, [])) or "none")
+        rows.append(row)
+    header = ["Requirement", "Defined", *(name.replace("_", " ").capitalize() for name in fields), "Referred to"]
+    out = _heading(spec, "Traceability")
+    if fields or testing:
+        statuses: dict[str, int] = {}
+        for ident in defined:
+            status = str(details.get(ident, {}).get("status") or "no status")
+            statuses[status] = statuses.get(status, 0) + 1
+        counted = ", ".join(f"{count} {status}" for status, count in sorted(statuses.items()))
+        out += f"{len(defined)} requirements" + (f": {counted}" if counted else "") + "."
+        if testing:
+            untested = [ident for ident in defined if ident not in tested]
+            out += (
+                f" {len(untested)} with no test"
+                + (f": {', '.join(sorted(untested, key=_natural))}" if untested else "")
+                + "."
+            )
+        out += "\n\n"
+    return out + _table(header + (["Tests"] if testing else []), rows)
 
 
 def _natural(text: str) -> list:
@@ -538,6 +598,46 @@ def coverage(spec: GeneratorSpec, project: ProjectConfig) -> str:
     return out + text + _table(["Topic", *types], rows) + "\n"
 
 
+def c4(spec: GeneratorSpec, project: ProjectConfig) -> str:
+    """Pages of a Structurizr model as one Markdown file, for a chapter to hold, such as arc42's context, building
+    blocks and deployment: the ``levels`` (all by default) of a ``source`` workspace, its views drawn from
+    ``plantuml`` (the default) or ``mermaid`` text that structurizr-cli writes, or ``none``. A ``.dsl`` needs the
+    tool container; a ``workspace.json`` with ``diagrams: none`` does not. ``heading_offset`` shifts the headings."""
+    from techwright.c4.generate import LEVELS, generate
+    from techwright.c4.model import load_workspace
+    from techwright.c4.source import _sources_of_diagrams
+    from techwright.c4.structurizr import StructurizrCli, workspace_json
+    from techwright.pandoc.source import shift_headings, split_front_matter
+
+    from .registry import tool_runtime
+
+    source = _path(spec, project)
+    if not source.is_file():
+        raise GeneratorError(f"{source} is not there")
+    levels = spec.options.get("levels")
+    if levels is not None and (not isinstance(levels, list) or not set(levels) <= set(LEVELS)):
+        raise GeneratorError(f"The generator {spec.name}: levels is a list of {', '.join(LEVELS)}")
+    diagrams = spec.options.get("diagrams", "plantuml")
+    if diagrams not in C4_DIAGRAMS:
+        raise GeneratorError(f"The generator {spec.name}: diagrams is one of {', '.join(C4_DIAGRAMS)}")
+    if diagrams != "none" and source.suffix != ".dsl":
+        raise GeneratorError(f"The generator {spec.name}: drawing views needs the .dsl, or diagrams: none")
+    cache = project.root / ".techwright" / "c4"
+    runtime = (lambda: tool_runtime(project)) if source.suffix == ".dsl" else None
+    ws = load_workspace(workspace_json(source, cache / "json", runtime, project.c4.cli))
+    sources = {}
+    if diagrams != "none":
+        work = cache / "generators" / spec.name
+        sources = _sources_of_diagrams(StructurizrCli(runtime, project.c4.cli), source, ws, diagrams, work)
+    pages = generate(ws, _link(spec, source), levels=levels, systems=spec.options.get("systems"), sources=sources)
+    # One file for a chapter to include: no front matter (it would land mid-chapter), and the note once
+    bodies = [split_front_matter(page)[1].strip("\n") for page in pages.values()]
+    note = next((b.splitlines()[0] for b in bodies if b.startswith("<!-- Generated")), None)
+    bodies = [b.split("\n", 1)[-1].strip("\n") if note and b.startswith(note) else b for b in bodies]
+    text = "\n\n".join(([note] if note else []) + [b for b in bodies if b])
+    return shift_headings(text, int(spec.options.get("heading_offset", 0)), spec.output.name) + "\n"
+
+
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
 
@@ -562,4 +662,5 @@ GENERATORS = {
     "diagram": diagram,
     "command": command,
     "coverage": coverage,
+    "c4": c4,
 }

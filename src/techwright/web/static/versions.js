@@ -80,6 +80,8 @@ async function showHistory(path) {
       entry.sections.length ? el("ul", {}, ...sections(entry)) : null,
       el("div", { class: "actions" },
         el("button", { class: "small", onclick: () => viewVersion(path, entry).catch(fail) }, "View"),
+        isModel(path) ? el("button", { class: "small", title: "Elements, relationships and views added, removed or changed in this version",
+          onclick: () => showModelChanges(path, entry).catch(fail) }, "Model changes") : null,
         index ? el("button", { class: "small", onclick: () => restoreVersion(path, entry).catch(fail) }, "Restore") : null)))
       : [el("p", { class: "muted" }, "No history yet: it starts with the first commit, a couple of minutes after a save.")]),
   );

@@ -44,17 +44,18 @@ PROBE = (
 
 
 class Stack:
-    network: str | bool = f"container:{SERVER}"  # the tool container shares Local's network, so Local is localhost
-
     def __init__(
         self,
         runtime: Runtime,
         workspace: Path,
         *,
         image: str = SERVER_IMAGE,
-        port: int = SERVER_PORT,
+        port: int | None = SERVER_PORT,
         live: bool = False,
         state: Path | None = None,
+        name: str = SERVER,
+        network: str = NETWORK,
+        ready=None,
     ) -> None:
         """``workspace`` is the ``.dsl`` or ``workspace.json`` file.
 
@@ -62,6 +63,11 @@ class Stack:
         DSL on each reload, and saves the layouts drawn in the browser to ``workspace.json`` beside it. Otherwise
         it gets a copy, so drawing never changes the project. ``state`` is the folder that remembers a detached
         Local between commands (the project's ``.techwright``).
+
+        ``name`` is the container's name and ``network`` the engine network it joins: techwright web runs one Local
+        per workspace, each with a name of its own, on the network the server itself is on. ``port`` is published
+        on 127.0.0.1, or nothing is published when it is None. ``ready()``, when given, says whether Local answers,
+        asked from here instead of from a tool container.
         """
         self.runtime = runtime
         self.file = Path(workspace).resolve()
@@ -70,8 +76,16 @@ class Stack:
         self.port = port
         self.live = live
         self.state = state
+        self.name = name
+        self.network_name = network
+        self.ready = ready
         self._staged: Path | None = None
         self._keeper = None
+
+    @property
+    def network(self) -> str:
+        """The network of the tool container that opens Local: Local's own, so Local is its ``localhost``."""
+        return f"container:{self.name}"
 
     @property
     def url(self) -> str:
@@ -85,7 +99,7 @@ class Stack:
 
     def status(self) -> str:
         """``running``, ``stopped`` or ``absent``."""
-        result = self.runtime.engine(["inspect", "--format", "{{.State.Running}}", SERVER], check=False)
+        result = self.runtime.engine(["inspect", "--format", "{{.State.Running}}", self.name], check=False)
         if result.returncode != 0:
             return "absent"
         return "running" if result.stdout.strip() == "true" else "stopped"
@@ -96,13 +110,15 @@ class Stack:
         if state == "running":
             return False
         if state == "stopped":
-            self.runtime.engine(["rm", "-f", SERVER])
+            self.runtime.engine(["rm", "-f", self.name])
         self._keeper = self.runtime.keep_alive()
         try:
-            if self.runtime.engine(["network", "inspect", NETWORK], check=False).returncode != 0:
-                self.runtime.engine(["network", "create", NETWORK])
+            if self.runtime.engine(["network", "inspect", self.network_name], check=False).returncode != 0:
+                self.runtime.engine(["network", "create", self.network_name])
             folder = self.runtime.container_path(self._folder())
-            args = ["run", "-d", "--name", SERVER, "--network", NETWORK, "-p", f"127.0.0.1:{self.port}:{SERVER_PORT}"]
+            args = ["run", "-d", "--name", self.name, "--network", self.network_name]
+            if self.port is not None:
+                args += ["-p", f"127.0.0.1:{self.port}:{SERVER_PORT}"]
             args += ["--user", self.runtime.user()]  # files Local writes (workspace.json, .structurizr/) are the user's
             args += ["--mount", f"type=bind,source={folder},target=/usr/local/structurizr"]
             if self.live:
@@ -163,7 +179,11 @@ class Stack:
             if self.status() != "running":
                 self._fail("Structurizr Local stopped while starting.")
             if (
-                self.runtime.run(["node", "-e", PROBE, url], network=self.network, check=False, timeout=60).returncode
+                self.ready()
+                if self.ready
+                else self.runtime.run(
+                    ["node", "-e", PROBE, url], network=self.network, check=False, timeout=60
+                ).returncode
                 == 0
             ):
                 logger.info("Structurizr Local is ready after %d seconds", elapsed)
@@ -176,14 +196,15 @@ class Stack:
             time.sleep(POLL_SECONDS)
 
     def _fail(self, message: str) -> None:
-        logs = self.runtime.engine(["logs", "--tail", "15", SERVER], check=False)
+        logs = self.runtime.engine(["logs", "--tail", "15", self.name], check=False)
         text = _ANSI.sub("", logs.stdout + logs.stderr).strip()
         self.down()
         raise ConversionError(f"{message}\n{text}" if text else message)
 
     def down(self) -> None:
-        self.runtime.engine(["rm", "-f", SERVER], check=False)
-        self.runtime.engine(["network", "rm", NETWORK], check=False)
+        self.runtime.engine(["rm", "-f", self.name], check=False)
+        if self.network_name == NETWORK:  # its own network; another the server is on is not ours to remove
+            self.runtime.engine(["network", "rm", NETWORK], check=False)
         if self._staged is not None:
             shutil.rmtree(self._staged, ignore_errors=True)
             self._staged = None

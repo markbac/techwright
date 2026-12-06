@@ -21,6 +21,7 @@ const parentOf = (path) => path.includes("/") ? path.slice(0, path.lastIndexOf("
 const baseName = (path) => path.slice(path.lastIndexOf("/") + 1);
 const projectOf = (path) => path.split("/")[0];
 const isMarkdown = (path) => /\.(md|markdown)$/i.test(path);
+const isModel = (path) => /\.dsl$/i.test(path);  // a Structurizr workspace, or a part of one it includes
 const isImage = (path) => /\.(png|jpe?g|gif|webp|svg|bmp|ico)$/i.test(path);
 const TEXT = /\.(md|markdown|txt|ya?ml|json|csv|tsv|py|puml|iuml|plantuml|dot|gv|mmd|dsl|svg|html?|css|js|lua|toml|ini|cfg|xml|bpmn|bpmnt|archt|d2|pikchr|tex|bib|sh|ps1|rst|adoc)$/i;
 const isText = (path) => TEXT.test(path) || baseName(path).startsWith(".");
@@ -563,9 +564,12 @@ function showActive() {
   if (!doc) { stopPreview(); return; }
   $("#file-path").textContent = doc.path;
   const markdown = isMarkdown(doc.path) && doc.kind === "text";
-  $("#preview-kind").disabled = !markdown;
+  const model = isModel(doc.path) && doc.kind === "text";  // a Structurizr workspace: its views are the preview
+  $("#preview-kind").disabled = !markdown && !model;
+  for (const option of $("#preview-kind").options) option.hidden = option.value !== "" && (option.value === "c4") !== model;
   $("#convert-button").disabled = !markdown;
-  $("#lint-file").disabled = !markdown;
+  $("#lint-file").disabled = !markdown && !model;
+  $("#arrange-file").hidden = !model;
   $("#history-file").disabled = doc.kind !== "text";
   $("#autosave").parentElement.hidden = !!doc.live;  // a live document is saved by the server
   if (doc.kind === "text") {
@@ -583,7 +587,8 @@ function showActive() {
     );
   }
   updateSaveState();
-  const kind = markdown ? store.get("preview:" + doc.path, store.get("preview-default", "")) : "";
+  const kind = markdown ? store.get("preview:" + doc.path, store.get("preview-default", ""))
+    : model ? store.get("preview:" + doc.path, "c4") : "";
   $("#preview-kind").value = kind;
   if (kind) startPreview(doc.path, kind); else stopPreview();
 }
@@ -701,7 +706,8 @@ function showFrame(url, id) {
 
 // The address of the preview page: the build, where to scroll to, and light or dark
 function previewUrl() {
-  return `/preview/${preview.id}?v=${preview.version}#y=${preview.scroll}&t=${previewDark() ? "dark" : "light"}`;
+  const view = preview.view ? "&view=" + encodeURIComponent(preview.view) : "";  // the view a model's preview shows
+  return `/preview/${preview.id}?v=${preview.version}#y=${preview.scroll}&t=${previewDark() ? "dark" : "light"}${view}`;
 }
 function previewDark() {
   if (pageMode !== "auto") return pageMode === "dark";
@@ -726,7 +732,7 @@ function setPreview(kind) {
   if (!doc) return;
   $("#preview-kind").value = kind;
   store.set("preview:" + doc.path, kind);
-  store.set("preview-default", kind);
+  if (kind !== "c4") store.set("preview-default", kind);  // the default for Markdown files
   if (kind) { startPreview(doc.path, kind); showSide("preview"); } else stopPreview();
 }
 
@@ -738,6 +744,7 @@ async function startPreview(path, kind) {
     const status = await api("POST", "/api/preview", { path, kind });
     if (preview.path !== path) return;
     preview.id = status.id; preview.version = -1; preview.loaded = null; preview.scroll = store.get("scroll:" + status.id, 0);
+    preview.view = store.get("view:" + status.id, "");
     pollPreview();
   } catch (error) { showPreviewState(null, error.message); }
 }
@@ -748,7 +755,7 @@ function stopPreview(clear = true) {
   if (clear) {
     $("#preview-frame").src = "about:blank";
     $("#preview-error").hidden = true;
-    $("#preview-state").textContent = "Choose a preview for a Markdown file.";
+    $("#preview-state").textContent = "Choose a preview for a Markdown file or a Structurizr workspace.";
   }
 }
 
@@ -790,6 +797,10 @@ window.addEventListener("message", (event) => {
   if (typeof event.data.techwrightScroll === "number") {
     preview.scroll = event.data.techwrightScroll;
     if (preview.id) store.set("scroll:" + preview.id, preview.scroll);
+  }
+  if (typeof event.data.techwrightView === "string") {  // the view chosen in a model's preview
+    preview.view = event.data.techwrightView;
+    if (preview.id) store.set("view:" + preview.id, preview.view);
   }
 });
 

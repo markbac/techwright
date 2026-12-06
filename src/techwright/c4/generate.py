@@ -57,6 +57,20 @@ def _table(headers: list[str], rows: list[list[str]]) -> list[str]:
     return [*lines, ""]
 
 
+def anchor(identifier: str) -> str:
+    """The identifier of an element's row in the catalogue, which ``[[c4:Identifier]]`` links point at."""
+    return "c4-" + re.sub(r"[^\w.-]", "-", identifier.casefold())
+
+
+def _anchored(element: Element) -> str:
+    """An element's name in the catalogue, carrying its anchor as a pandoc span (``[Name]{#c4-id}``) when it has an
+    identifier in the DSL."""
+    if not element.identifier:
+        return element.name
+    name = element.name.replace("[", "\\[").replace("]", "\\]")
+    return f"[{name}]{{#{anchor(element.identifier)}}}"
+
+
 def _tags(element: Element) -> str:
     return ", ".join(
         t for t in element.tags if t not in ("Element", "Person", "Software System", "Container", "Component")
@@ -224,7 +238,7 @@ class _Writer:
         ws = self.ws
         body = ["# Element catalogue", "", self.say("catalogue"), ""]
         rows = [
-            [e.name, e.kind, e.technology, e.description]
+            [_anchored(e), e.kind, e.technology, e.description]
             for e in _by_name([e for e in ws.elements.values() if not e.kind.endswith("Instance")])
         ]
         body += _table(["Name", "Type", "Technology", "Description"], rows)

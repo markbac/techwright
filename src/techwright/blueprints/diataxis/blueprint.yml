@@ -39,6 +39,28 @@ types:
     folder: explanation
     template: templates/explanation.md
 
+# What each kind of page is like, checked by `techwright lint` (heuristics: warnings, not errors)
+rules:
+  - id: diataxis/how-to/steps
+    type: content
+    page_types: [how-to]
+    steps: required
+    message: "a how-to guide gives its steps as a numbered list (1. 2. 3.)"
+  - id: diataxis/tutorial/outcome
+    type: content
+    page_types: [tutorial]
+    required_pattern: '(?i)\b(you will|you''ll|you now|you can now|by the end|at the end)\b'
+    message: "a tutorial says what the reader will have at the end: text under 'What you will build', or 'By the end, you will have ...'"
+  - id: diataxis/reference/prose
+    type: content
+    page_types: [reference]
+    max_paragraph_words: 80
+  - id: diataxis/explanation/steps
+    type: content
+    page_types: [explanation]
+    steps: forbidden
+    message: "explanation has no numbered steps: put them in a how-to guide or a tutorial, and link to it"
+
 views:
   coverage:
     output: coverage.md

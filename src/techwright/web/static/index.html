@@ -51,12 +51,14 @@
         <option value="document">Preview: document</option>
         <option value="deck">Preview: slides</option>
         <option value="poster">Preview: poster</option>
+        <option value="c4">Preview: diagrams</option>
       </select>
       <div class="menu-wrap">
         <button id="convert-button">Convert ▾</button>
         <div class="menu" id="convert-menu" hidden></div>
       </div>
       <button id="lint-file">Lint</button>
+      <button id="arrange-file" hidden title="Arrange this workspace's views in Structurizr Local, in a new tab. The layouts are saved to workspace.json">Arrange</button>
       <button id="find" title="Find and replace in this file (Ctrl+F)">Find</button>
       <button id="history-file" title="This file's versions: what changed, and putting one back">History</button>
     </div>
@@ -146,5 +148,6 @@
 <script src="/static/people.js"></script>
 <script src="/static/versions.js"></script>
 <script src="/static/wiki.js"></script>
+<script src="/static/c4.js"></script>
 </body>
 </html>

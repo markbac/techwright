@@ -34,7 +34,7 @@ from ..hub.spaces import Spaces
 from ..hub.store import Store
 from . import samples
 from .jobs import Job, JobManager, techwright_command
-from . import versions, wikis
+from . import c4, versions, wikis
 from .people import People, git_identity, hub_file, install
 from .preview import KINDS as PREVIEW_KINDS
 from .preview import PreviewManager
@@ -92,6 +92,7 @@ class Settings:
     backup_dir: Path | None = None  # where the nightly backups go (default: .techwright/backups in the workspace)
     backup_hour: int = 2  # the hour of the night they are made, local time
     live_quiet: float = LIVE_QUIET  # seconds with no live edits before the document is written to its file
+    arranger: object = None  # what starts Structurizr Local to arrange views (an Arranger); replaced in tests
 
 
 class SaveBody(BaseModel):
@@ -190,6 +191,12 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
             saver.edited(top, full, request.state.user)
             wiki_index.update(full)
 
+    def layout_saved(file: Path, user) -> None:
+        """Structurizr Local saved the layouts someone arranged: their edit, committed in their name."""
+        top = workspace.project_of(workspace.relative(file))
+        saver.edited(top, file, user)
+        previews.changed(file)
+
     def finished(job: Job) -> None:
         if job.owner and job.state in ("ok", "failed"):
             people.notify(job.owner, "job", f"{job.title}: {'done' if job.state == 'ok' else 'failed'}", "/")
@@ -206,9 +213,11 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
             target = settings.backup_dir or workspace.root / ".techwright" / "backups"
             threading.Thread(target=nightly, args=(workspace.root, hub_file(workspace.root), target, settings.backup_hour, stop),
                              daemon=True, name="backup").start()  # fmt: skip
+        threading.Thread(target=app.state.arranger.run, args=(stop,), daemon=True, name="c4-arrange").start()
         yield
         await live.stop()  # every live document is written to its file
         stop.set()
+        app.state.arranger.close()  # every Structurizr Local it started stops with the server
         saver.stop()
         for worktree in list(saver.pending):  # what is waiting is committed before the server stops
             saver.commit(worktree)
@@ -220,6 +229,8 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
     install(app, people)
     versions.install(app, people, workspace, saver, changes, jobs, live)
     wikis.install(app, people, workspace, wiki_index, edited)
+    arranger = c4.install(app, people, workspace, wiki_index, layout_saved, settings.arranger)
+    app.state.arranger = arranger
     need = people.need
 
     def owner(request: Request) -> int:
@@ -568,10 +579,13 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
     def open_preview(body: PreviewBody, request: Request):
         need(request, body.path)
         source = workspace.resolve(body.path, must_exist=True)
-        if source.suffix.lower() not in (".md", ".markdown"):
-            raise WorkspaceError("Only Markdown files have a preview")
         if body.kind not in PREVIEW_KINDS:
             raise WorkspaceError(f"A preview is one of {', '.join(PREVIEW_KINDS)}")
+        if source.suffix.lower() == ".dsl" or body.kind == "c4":
+            if source.suffix.lower() != ".dsl" or body.kind != "c4":
+                raise WorkspaceError("A Structurizr workspace (.dsl) has the diagrams preview, and only it does")
+        elif source.suffix.lower() not in (".md", ".markdown"):
+            raise WorkspaceError("Only Markdown files and Structurizr workspaces have a preview")
         preview = previews.open(source.resolve(), workspace.project_of(body.path).resolve(), body.kind)
         return preview.status()
 

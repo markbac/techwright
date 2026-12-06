@@ -123,40 +123,49 @@ def run(argv: list[str] | None = None, legacy: bool = False) -> int:
 
 
 def _model_checks(args: argparse.Namespace, config: LintConfig, settings: RuntimeSettings) -> list:
-    """Checks of the Structurizr workspaces the documents use (rules C4001 to C4004), when techwright.yml names any."""
-    path = Path(args.config) if args.config else find_config(Path(args.targets[0]).resolve())
-    if path is None:
+    """Checks of Structurizr workspaces (rules C4000 to C4004), each finding at the line that defines what it is
+    about: the workspaces the documents use, ``.dsl`` files named to lint, and the workspaces in folders linted."""
+    from techwright.c4.check import RULES
+    from techwright.c4.structurizr import find_workspaces
+
+    if all(rule in config.disabled_rules for rule in RULES):
         return []
-    project = load_config(path)
-    files = sorted({s.file for d in project.documents.values() for s in d.sources if s.structurizr is not None})
+    path = Path(args.config) if args.config else find_config(Path(args.targets[0]).resolve())
+    project = load_config(path) if path is not None else None
+    files: dict[Path, None] = {}
+    if project is not None:
+        files.update(dict.fromkeys(s.file.resolve() for d in project.documents.values() for s in d.sources
+                                   if s.structurizr is not None))  # fmt: skip
+    for target in (Path(t).resolve() for t in args.targets):
+        if target.is_file() and target.suffix.lower() == ".dsl":
+            files[target] = None
+        elif target.is_dir():
+            for found in find_workspaces(target):
+                if not set(found.relative_to(target).parts[:-1]) & config.exclude_dirs:
+                    files[found.resolve()] = None
     if not files:
         return []
+    root = project.root if project is not None else Path.cwd()
+    cli = project.c4.cli if project is not None else None
 
     def check() -> list[LintIssue]:
-        from techwright.c4.check import check_model
-        from techwright.c4.model import load_workspace
-        from techwright.c4.structurizr import workspace_json
+        from techwright.c4.check import check_workspace
         from techwright.errors import EnvironmentProblem
 
         found: list[LintIssue] = []
         box: list = []
 
         def runtime():
-            box[:] = box or [connect(settings)]
+            box[:] = box or [connect(settings, build_image=False)]
             return box[0]
 
         for file in files:
             try:
-                ws = load_workspace(
-                    workspace_json(file, project.root / ".techwright" / "c4" / "json", runtime, project.c4.cli)
-                )
+                _, issues = check_workspace(file, root / ".techwright" / "c4" / "json", runtime, cli, config)
             except EnvironmentProblem as exc:
                 logger.warning("The model rules for %s were skipped: %s", file.name, exc)
                 continue
-            found += [
-                LintIssue(file.resolve(), 1, i.rule, "C4 model", i.message, i.severity)
-                for i in check_model(ws, file, config)
-            ]
+            found += [LintIssue(i.file.resolve(), i.line, i.rule, "C4 model", i.message, i.severity) for i in issues]
         return found
 
     return [check]

@@ -83,7 +83,7 @@ version = {attr = "techwright.__version__"}
 where = ["src"]
 
 [tool.setuptools.package-data]
-techwright = ["runtime/definition/*", "runtime/definition/extra-ca/*", "runtime/science/*", "pandoc/resources/*", "diagrams/tools/*", "report.schema.json", "lint/examples/*", "lint/vale_styles/Techwright/*", "lint/vale.schema.json", "web/static/*", "blueprints/*", "blueprints/diataxis/*", "blueprints/diataxis/skeleton/*", "blueprints/diataxis/templates/*", "blueprints/para/*", "blueprints/para/skeleton/*", "blueprints/para/templates/*"]
+techwright = ["runtime/definition/*", "runtime/definition/extra-ca/*", "runtime/science/*", "pandoc/resources/*", "diagrams/tools/*", "report.schema.json", "lint/examples/*", "lint/vale_styles/Techwright/*", "lint/vale.schema.json", "web/static/*", "blueprints/*", "blueprints/diataxis/*", "blueprints/diataxis/skeleton/*", "blueprints/diataxis/templates/*", "blueprints/para/*", "blueprints/para/skeleton/*", "blueprints/para/templates/*", "blueprints/arc42/*", "blueprints/arc42/templates/*", "blueprints/arc42/skeleton/*", "blueprints/arc42/skeleton/decisions/*", "blueprints/arc42/skeleton/model/*", "blueprints/requirements/*", "blueprints/requirements/templates/*", "blueprints/requirements/skeleton/*", "blueprints/requirements/skeleton/functional/*", "blueprints/johnny-decimal/*", "blueprints/johnny-decimal/templates/*", "blueprints/johnny-decimal/skeleton/*", "blueprints/johnny-decimal/skeleton/10-19 Example area/11 Example category/*"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

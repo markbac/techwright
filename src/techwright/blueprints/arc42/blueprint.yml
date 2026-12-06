@@ -1,0 +1,69 @@
+# arc42: the architecture of a system in twelve chapters.
+# Based on the arc42 template by Dr. Peter Hruschka and Dr. Gernot Starke (https://arc42.org/), CC BY-SA 4.0:
+# see LICENSE.
+title: arc42
+description: >
+  The architecture of a system in the twelve chapters of arc42, from its goals and constraints to its risks and
+  glossary. Chapters 3, 5 and 7 hold views of the C4 model (model/workspace.dsl) that the build writes, chapter 9
+  the index of the decision records in decisions/, and chapter 12 the glossary of glossary.yml. The coverage page
+  says which chapters are written.
+licence: CC BY-SA 4.0, based on the arc42 template by Dr. Peter Hruschka and Dr. Gernot Starke (https://arc42.org/)
+
+schema:
+  status:
+    values: [draft, stub, review, published, proposed, accepted, superseded, deprecated]
+
+types:
+  decision:
+    title: Architecture decision
+    description: One decision of chapter 9, its context and its consequences. Begin its file name with its number.
+    folder: decisions
+    template: templates/decision.md
+    schema:
+      status:
+        required: true
+        values: [proposed, accepted, superseded, deprecated]
+    headings: [Context, Decision, Consequences]
+
+views:
+  coverage:
+    output: coverage.md
+    by: chapters
+    title: Coverage
+    chapters:
+      - 01-introduction-and-goals.md
+      - 02-constraints.md
+      - 03-context-and-scope.md
+      - 04-solution-strategy.md
+      - 05-building-blocks.md
+      - 06-runtime.md
+      - 07-deployment.md
+      - 08-concepts.md
+      - 09-decisions.md
+      - 10-quality.md
+      - 11-risks.md
+      - 12-glossary.md
+  generators:
+    - type: c4
+      output: generated/context.md
+      source: "{space}/model/workspace.dsl"
+      levels: [context]
+      heading_offset: 1
+    - type: c4
+      output: generated/building-blocks.md
+      source: "{space}/model/workspace.dsl"
+      levels: [containers, components]
+      heading_offset: 1
+    - type: c4
+      output: generated/deployment.md
+      source: "{space}/model/workspace.dsl"
+      levels: [deployment]
+      heading_offset: 1
+    - type: adr-index
+      output: generated/decisions.md
+      source: "{space}/decisions"
+      title: Decisions
+    - type: glossary
+      output: generated/glossary.md
+      source: "{space}/glossary.yml"
+      title: Terms

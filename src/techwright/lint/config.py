@@ -55,7 +55,10 @@ RULE_TERMINOLOGY = "DOC013"
 RULE_WIKI = "DOC014"  # a wiki link that could mean more than one page, or a misspelt directive
 ACRONYM_SCOPES = ("file", "document")
 DEFAULT_ACRONYM_SUGGESTION = "Define it on first use, for example 'Full Name ({acronym})'."
-C4_RULES = {"C4001": "warning", "C4002": "warning", "C4003": "warning", "C4004": "info"}  # see techwright.c4.check
+# See techwright.c4.check. C4005 is a [[c4:Identifier]] link to an element no workspace of the project defines.
+C4_RULES = {"C4000": "error", "C4001": "warning", "C4002": "warning", "C4003": "warning", "C4004": "info",
+            "C4005": "warning"}  # fmt: skip
+RULE_C4_LINK = "C4005"
 
 
 @dataclass

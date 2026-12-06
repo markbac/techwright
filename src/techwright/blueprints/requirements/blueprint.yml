@@ -1,0 +1,72 @@
+# Requirements: one page for each requirement, with an ID, a status and its links, and a page that traces them.
+title: Requirements
+description: >
+  A page for each requirement: functional (what the system does, FR-001), quality (how well, QR-001) or a
+  constraint (what the work must keep to, CR-001). An ID is given to one page only. A requirement's front matter
+  says its status and the arc42 chapter it belongs to, and its text links to the C4 elements that meet it
+  ([[c4:…]]). The traceability page lists each one, where it is referred to and the tests that name it.
+licence: MIT, as techwright
+
+types:
+  functional:
+    title: Functional requirement
+    description: What the system does, for whom, as one thing that can be tested. ID FR- and three digits.
+    folder: functional
+    template: templates/functional.md
+    schema:
+      id:
+        required: true
+        pattern: '^FR-\d{3,}$'
+      status:
+        required: true
+    headings: [Requirement, Acceptance criteria]
+  quality:
+    title: Quality requirement
+    description: How well the system does something, measurably, such as how fast or how available. ID QR-.
+    folder: quality
+    template: templates/quality.md
+    schema:
+      id:
+        required: true
+        pattern: '^QR-\d{3,}$'
+      status:
+        required: true
+    headings: [Requirement, Measure]
+  constraint:
+    title: Constraint
+    description: What the work must keep to and cannot choose, such as a law, a standard or a platform. ID CR-.
+    folder: constraints
+    template: templates/constraint.md
+    schema:
+      id:
+        required: true
+        pattern: '^CR-\d{3,}$'
+      status:
+        required: true
+    headings: [Constraint, Reason]
+
+rules:
+  - id: requirements/fields
+    type: front-matter
+    page_types: [functional, quality, constraint]
+    fields:
+      status:
+        values: [proposed, approved, implemented, verified, rejected, withdrawn]
+      priority:
+        values: [must, should, could, wont]
+      chapter:  # the arc42 chapter the requirement is met or described in, 1 to 12
+        pattern: '^([1-9]|1[0-2])$'
+  - id: requirements/unique-id
+    type: unique
+    field: id
+    message: "a requirement's ID is given to one page only: give this one the next free ID"
+
+views:
+  generators:
+    - type: requirements
+      output: traceability.md
+      title: Traceability
+      sources: ["{space}/**/*.md"]
+      pattern: '\b(?:FR|QR|CR)-\d{3,}\b'
+      fields: [type, status, priority, chapter, elements]
+      tests: ["tests/**/*.py", "tests/**/*.feature", "tests/**/*.robot", "tests/**/*.js", "tests/**/*.ts"]

@@ -24,6 +24,7 @@ import { clojure } from "@codemirror/legacy-modes/mode/clojure";
 import { ruby } from "@codemirror/legacy-modes/mode/ruby";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
 import { diagramLanguage, FENCES } from "./fences.js";
+import { structurizr, structurizrLanguage } from "./structurizr.js";
 
 const legacy = new Map();
 const stream = (parser) => {
@@ -51,6 +52,7 @@ const NAMED = {
   lua: () => stream(lua), diff: () => stream(diff), patch: () => stream(diff),
   clojure: () => stream(clojure), ruby: () => stream(ruby), rb: () => stream(ruby),
   latex: () => stream(stex), tex: () => stream(stex),
+  structurizr: () => structurizrLanguage, dsl: () => structurizrLanguage,
 };
 
 /** The language of a fence's info string (```mermaid, ```python title="x"), or null for plain text. */
@@ -75,6 +77,7 @@ export function languageFor(path) {
     return yamlFrontmatter({ content: markdown({ base: markdownLanguage, codeLanguages: fenceLanguage, addKeymap: true }) });
   }
   if (suffix === "html" || suffix === "htm") return html();
+  if (suffix === "dsl") return structurizr();  // a Structurizr workspace: with folding of its blocks and snippets
   const language = DIAGRAM_FILES[suffix] ? diagramLanguage(DIAGRAM_FILES[suffix]) : NAMED[suffix] ? NAMED[suffix]() : null;
   return language ? new LanguageSupport(language) : [];
 }

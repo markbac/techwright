@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from techwright import directives, wiki
+from techwright import directives, query, wiki
 from techwright.directives import Fence
 from techwright.errors import ConversionError
 from techwright.markdown import FrontMatterError, Metadata, ParseError, parse, read_metadata
@@ -60,9 +60,15 @@ def link_pages(parts: list[tuple[Path, str]]) -> list[tuple[Path, str]]:
         return parts
     resolver = wiki.Resolver.for_file(parts[0][0])
     ids = heading_ids(parts)
+    joined = "\n".join(text for _, text in parts)
 
     def target(file: Path):
         def to(link: wiki.Link) -> str | None:
+            if link.element is not None:  # [[c4:…]]: the element's row of a catalogue in this document
+                from techwright.c4.generate import anchor
+
+                wanted = anchor(link.element)
+                return "#" + wanted if "{#" + wanted + "}" in joined else None
             pages = resolver.resolve(link, file)
             headings = ids.get(pages[0].path.resolve()) if len(pages) == 1 else None
             if not headings:
@@ -233,6 +239,7 @@ def join_sources(sources, variables: dict, conditions: dict, doc_id: str) -> Joi
         except UnicodeDecodeError as exc:
             raise ConversionError(f"Cannot read '{source.file}': it is not valid UTF-8 ({exc.reason})") from exc
         text = directives.expand(text, source.file, variables, conditions, tables=True)
+        text = query.expand(text, source.file)  # ```query fences become the tables they ask for
         warn_unclosed_fence(text, str(source.file))
         front, body = split_front_matter(text)
         metadata = read_front_matter(front, source.file)

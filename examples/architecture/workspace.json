@@ -5,36 +5,36 @@
   "properties": {"version": "1.0"},
   "model": {
     "people": [
-      {"id": "1", "name": "Installer", "description": "Installs and commissions sensor nodes.", "tags": "Element,Person",
+      {"id": "1", "name": "Installer", "properties": {"structurizr.dsl.identifier": "installer"}, "description": "Installs and commissions sensor nodes.", "tags": "Element,Person",
        "relationships": [{"id": "20", "sourceId": "1", "destinationId": "3", "description": "Commissions nodes with"}]},
-      {"id": "2", "name": "Analyst", "description": "Looks at the readings.", "tags": "Element,Person",
+      {"id": "2", "name": "Analyst", "properties": {"structurizr.dsl.identifier": "analyst"}, "description": "Looks at the readings.", "tags": "Element,Person",
        "relationships": [{"id": "21", "sourceId": "2", "destinationId": "4", "description": "Views readings in", "technology": "HTTPS"}]}
     ],
     "softwareSystems": [
-      {"id": "3", "name": "Commissioning App", "description": "Configures a node over Bluetooth.", "tags": "Element,Software System,External",
+      {"id": "3", "name": "Commissioning App", "properties": {"structurizr.dsl.identifier": "mobileApp"}, "description": "Configures a node over Bluetooth.", "tags": "Element,Software System,External",
        "relationships": [{"id": "22", "sourceId": "3", "destinationId": "5", "description": "Configures", "technology": "BLE"}]},
-      {"id": "4", "name": "Cloud Platform", "description": "Collects readings from all nodes.", "tags": "Element,Software System,External"},
-      {"id": "5", "name": "Sensor Node", "description": "Measures temperature and humidity and publishes the readings.", "tags": "Element,Software System",
+      {"id": "4", "name": "Cloud Platform", "properties": {"structurizr.dsl.identifier": "cloud"}, "description": "Collects readings from all nodes.", "tags": "Element,Software System,External"},
+      {"id": "5", "name": "Sensor Node", "properties": {"structurizr.dsl.identifier": "node"}, "description": "Measures temperature and humidity and publishes the readings.", "tags": "Element,Software System",
        "relationships": [{"id": "23", "sourceId": "5", "destinationId": "4", "description": "Publishes readings to", "technology": "MQTT over TLS"}],
        "containers": [
-         {"id": "6", "name": "Sensor Driver", "description": "Reads the sensors on a timer.", "technology": "C, FreeRTOS", "tags": "Element,Container",
+         {"id": "6", "name": "Sensor Driver", "properties": {"structurizr.dsl.identifier": "driver"}, "description": "Reads the sensors on a timer.", "technology": "C, FreeRTOS", "tags": "Element,Container",
           "relationships": [{"id": "24", "sourceId": "6", "destinationId": "7", "description": "Stores readings in", "technology": "Function call"}]},
-         {"id": "7", "name": "Data Buffer", "description": "Keeps readings while the network is down.", "technology": "Ring buffer in flash", "tags": "Element,Container",
+         {"id": "7", "name": "Data Buffer", "properties": {"structurizr.dsl.identifier": "buffer"}, "description": "Keeps readings while the network is down.", "technology": "Ring buffer in flash", "tags": "Element,Container",
           "relationships": [{"id": "25", "sourceId": "7", "destinationId": "8", "description": "Hands batches to", "technology": "Queue"}]},
-         {"id": "8", "name": "Uplink Client", "description": "Publishes readings.", "technology": "C, MQTT over TLS", "tags": "Element,Container",
+         {"id": "8", "name": "Uplink Client", "properties": {"structurizr.dsl.identifier": "uplink"}, "description": "Publishes readings.", "technology": "C, MQTT over TLS", "tags": "Element,Container",
           "relationships": [{"id": "26", "sourceId": "8", "destinationId": "4", "description": "Publishes readings to", "technology": "MQTT over TLS", "linkedRelationshipId": "23"}],
           "components": [
-            {"id": "10", "name": "Session Manager", "description": "Keeps the TLS session alive.", "technology": "C", "tags": "Element,Component",
+            {"id": "10", "name": "Session Manager", "properties": {"structurizr.dsl.identifier": "session"}, "description": "Keeps the TLS session alive.", "technology": "C", "tags": "Element,Component",
              "relationships": [{"id": "29", "sourceId": "10", "destinationId": "4", "description": "Keeps the session with", "technology": "MQTT over TLS", "linkedRelationshipId": "26"}]},
-            {"id": "11", "name": "Publisher", "description": "Builds and sends MQTT messages.", "technology": "C", "tags": "Element,Component",
+            {"id": "11", "name": "Publisher", "properties": {"structurizr.dsl.identifier": "publisher"}, "description": "Builds and sends MQTT messages.", "technology": "C", "tags": "Element,Component",
              "relationships": [{"id": "28", "sourceId": "11", "destinationId": "10", "description": "Uses", "technology": "Function call"}]}
           ]},
-         {"id": "9", "name": "Firmware Updater", "description": "Downloads and installs new firmware.", "technology": "C, MCUboot", "tags": "Element,Container",
+         {"id": "9", "name": "Firmware Updater", "properties": {"structurizr.dsl.identifier": "updater"}, "description": "Downloads and installs new firmware.", "technology": "C, MCUboot", "tags": "Element,Container",
           "relationships": [{"id": "27", "sourceId": "9", "destinationId": "4", "description": "Downloads firmware from", "technology": "HTTPS"}]}
        ]}
     ],
     "deploymentNodes": [
-      {"id": "30", "name": "Sensor node hardware", "environment": "Field", "technology": "Cortex-M0+",
+      {"id": "30", "name": "Sensor node hardware", "properties": {"structurizr.dsl.identifier": ""}, "environment": "Field", "technology": "Cortex-M0+",
        "containerInstances": [
          {"id": "31", "containerId": "6", "environment": "Field"},
          {"id": "32", "containerId": "7", "environment": "Field"},

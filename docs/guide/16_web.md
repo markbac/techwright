@@ -108,6 +108,7 @@ The editor is CodeMirror 6, built into the package with techwright's own Markdow
 - **Folding.** The arrows beside the line numbers fold headings, fences, `[[IF:]]` to `[[ENDIF]]`, `[[BLOCK:]]` to `[[ENDBLOCK]]`, `[[LANDSCAPE]]` to `[[PORTRAIT]]`, tables and `:::` divs.
 - **Snippets.** Start typing a snippet's name, such as `note`, `listtable`, `mermaid` or `if`, and choose it from the list. The snippets are the VS Code extension's. Tab moves to the next place to fill in.
 - **Keys.** Ctrl+S saves, Ctrl+F finds and replaces (or **Find** in the editor's bar), Ctrl+Z undoes, Tab indents a selection.
+- **Structurizr DSL.** A `.dsl` file has its own highlighting, folding of `{ … }` blocks and snippets, and a diagrams preview. Lint shows the model checks at their lines, **Arrange views** opens Structurizr Local, and its history has **Model changes**. See [In techwright web](06_c4.md#in-techwright-web).
 
 ## Live editing
 
@@ -128,9 +129,10 @@ Pages link to each other with `[[Page name]]`, as [Links between pages](03_writi
 - **Follow a link**: Ctrl+click it (Cmd+click on a Mac). A link to a page that is not there yet offers to make it, in the link's space, with the link's name as its title.
 - **Go to a page**: Ctrl+K (or 🔎 above the projects) lists every page you can see; type part of its title or path, and Enter opens it.
 - **Search**: the **Search** tab finds every word you type, in the sections of every page you can see. A hit names the section, such as `Install > Windows`, and opens the page at it.
-- **Links**: the **Links** tab lists the pages that link to the open one.
+- **Links**: the **Links** tab lists the pages that link to the open one. For a `.dsl`, it lists the elements the file defines, each with the pages that link to it with `[[c4:Identifier]]`; Ctrl+click on such a link opens the definition ([Linking to elements](06_c4.md#linking-to-elements)).
 - **Rename a page** from its menu: the links to it that would no longer find it are changed to its new name, keeping their heading and text.
-- **Blueprints**: in a space with a [blueprint](17_blueprints.md), **New page of type…** in a menu makes a page from one of its templates. **Archive** moves a page or folder to its archive, and changes the links that would no longer find it. **Use a blueprint…** on a folder without one gives it a shipped blueprint, such as PARA for your personal space.
+- **Blueprints**: in a space with a [blueprint](17_blueprints.md), **New page of type…** in a menu makes a page from one of its templates. **Archive** moves a page or folder to its archive, and changes the links that would no longer find it. **Use a blueprint…** on a folder without one gives it a shipped blueprint, such as PARA for your personal space. In a Johnny.Decimal space, make the page from a category folder: it is named and given the category's next ID, and the register is committed with it.
+- **Queries**: a ```` ```query ```` fence shows, in the preview, a table of the pages or tasks of the space it asks for, such as `pages where status = draft order by title`. See [Queries](17_blueprints.md#queries).
 - **Tasks**: a line `- [ ] something` is a task, and `due:2027-01-31` in it a date. The **Tasks** tab lists the open tasks of the project of the open file, soonest first, with those overdue in red.
 - **Today's page**, in your menu, opens a page for today in your personal space (`@you/daily/2026-12-02.md`), made the first time with a place for notes and tasks.
 - **Capture**: **Capture to my inbox**, in your menu, adds a note to the end of `@you/inbox.md`, as a task to sort out later. On a phone, open `/capture` and add it to your home screen, with the browser's **Add to Home Screen** or **Install app**. It then opens as an app of its own, with just the note box.

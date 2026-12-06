@@ -108,6 +108,8 @@ A file whose front matter already has a `document_number` is refused, and so is 
 
 The numbers live in `doc-numbers.yml` at the repository root. `techwright new` finds it from any folder below the root.
 
+In a [Johnny.Decimal space](17_blueprints.md#johnnydecimal), the IDs given to pages (`11.04`) are kept in the same file, under `ids`. They are apart from the document numbers, and never take one or move its counter. `techwright new --page` makes such a page; see [Blueprints](17_blueprints.md).
+
 ```yaml
 prefix: G460                                      # the default prefix
 prefixes: [G460, G470]                            # optional: the only prefixes allowed
