@@ -1,0 +1,30 @@
+# Johnny.Decimal: every page has a short number that says where it is, and folders no deeper than two.
+# The system is Johnny Noble's (https://johnnydecimal.com/); this blueprint is techwright's own: see LICENSE.
+title: Johnny.Decimal
+description: >
+  Pages numbered by where they are: at most ten areas (folders such as "10-19 Finance"), each of at most ten
+  categories (folders such as "11 Contracts"), each of pages with an ID ("11.04 Office lease.md"). A new page is
+  given its category's next ID, recorded in doc-numbers.yml so two people cannot take the same one.
+licence: MIT, as techwright
+
+numbering: johnny-decimal
+
+schema:
+  status:
+    values: [draft, current, archived]
+
+types:
+  note:
+    title: Note
+    description: A page of a category, with the category's next ID. Make it in the category's folder.
+    template: templates/note.md
+    schema:
+      id:
+        required: true
+        pattern: '^\d{2}\.\d{2,3}$'
+
+rules:
+  - id: johnny-decimal/unique-id
+    type: unique
+    field: id
+    message: "each page has an ID of its own: give this page the category's next one"

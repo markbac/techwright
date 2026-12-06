@@ -53,7 +53,10 @@ def test_a_blueprint_checks_the_pages_of_its_space_only(tmp_path):
         ("diataxis/schema", 3, "status is 'done': it may be draft, stub, review, published"),
         ("diataxis/tutorial/headings", 1, "the page needs a heading 'Steps'"),
         ("diataxis/tutorial/headings", 1, "the page needs a heading 'What you will build'"),
-    ]
+        ("diataxis/tutorial/outcome", 1,
+         "a tutorial says what the reader will have at the end: text under 'What you will build', or "
+         "'By the end, you will have ...'"),
+    ]  # fmt: skip
     assert issues(root, "notes.md") == []  # outside the space
     with pytest.raises(ConfigError, match="no blueprint 'nope'"):
         parse_config({"blueprint": "nope"}, root)
@@ -115,9 +118,128 @@ def test_init_with_a_blueprint(tmp_path):
 
 
 def test_the_shipped_blueprints_load_and_carry_their_licences():
-    assert blueprint.shipped() == ["diataxis", "para"]
+    assert blueprint.shipped() == ["arc42", "diataxis", "johnny-decimal", "para", "requirements"]
     for name in blueprint.shipped():
         used = blueprint.load(name, blueprint.SHIPPED)
         assert (used.folder / "LICENSE").is_file() and used.licence
     assert "CC BY-SA 4.0" in (blueprint.SHIPPED / "diataxis" / "LICENSE").read_text(encoding="utf-8")
     assert "Daniele Procida" in (blueprint.SHIPPED / "diataxis" / "LICENSE").read_text(encoding="utf-8")
+    arc42 = (blueprint.SHIPPED / "arc42" / "LICENSE").read_text(encoding="utf-8")
+    assert "CC BY-SA 4.0" in arc42 and "Hruschka" in arc42 and "Starke" in arc42
+
+
+def test_content_rules_look_for_steps_long_paragraphs_and_a_stated_outcome(tmp_path):
+    rules = parse_rules([
+        {"id": "steps", "type": "content", "steps": "required"},
+        {"id": "none", "type": "content", "steps": "forbidden", "page_types": ["explanation"]},
+        {"id": "short", "type": "content", "max_paragraph_words": 5},
+        {"id": "says", "type": "content", "required_pattern": "(?i)you will"},
+    ])  # fmt: skip
+    page = tmp_path / "a.md"
+    text = "---\ntype: explanation\n---\n# A\n\nOne two three four five six.\n\n- a list is not prose of six words\n\n1. Do it\n"
+    found = sorted((i.rule, i.line) for i in check_file(page, text, rules))
+    assert found == [("none", 10), ("says", 1), ("short", 6)]
+    assert "a paragraph of 6 words" in next(i.message for i in check_file(page, text, rules) if i.rule == "short")
+    plain = "# B\n\n## What you will build\n\nA pump.\n"  # a heading that matches, with text under it, will do
+    assert [i.rule for i in check_file(page, plain, rules)] == ["steps"]
+    with pytest.raises(StructureRuleError, match="steps, max_paragraph_words or required_pattern"):
+        parse_rules([{"id": "x", "type": "content"}])
+    with pytest.raises(StructureRuleError, match="steps"):
+        parse_rules([{"id": "x", "type": "content", "steps": "maybe"}])
+
+
+def test_a_unique_rule_finds_a_value_given_to_two_pages(tmp_path):
+    (tmp_path / "techwright.yml").write_text("project:\n  name: R\n")
+    (tmp_path / "a.md").write_text("---\nid: FR-001\n---\n# A\n")
+    (tmp_path / "b.md").write_text("---\nid: [FR-001, FR-002]\n---\n# B\n")
+    (tmp_path / "c.md").write_text("---\nid: FR-003\n---\n# C\n")
+    rules = parse_rules([{"id": "u", "type": "unique", "field": "id"}])
+    found = [(i.line, i.message) for i in check_file(tmp_path / "a.md", (tmp_path / "a.md").read_text(), rules)]
+    assert found == [(2, "id 'FR-001' is also given to b.md")]
+    assert check_file(tmp_path / "c.md", (tmp_path / "c.md").read_text(), rules) == []
+    with pytest.raises(StructureRuleError, match="field"):
+        parse_rules([{"id": "u", "type": "unique"}])
+
+
+def test_a_blueprints_generators_are_placed_in_its_space(tmp_path):
+    root = tmp_path / "proj"
+    (root / "arch").mkdir(parents=True)
+    (root / "techwright.yml").write_text(
+        "spaces:\n  arch:\n    path: arch\n    blueprint: arc42\n"
+        "content:\n  generators:\n    - name: mine\n      type: glossary\n      output: arch/generated/glossary.md\n"
+    )
+    config = load_config(root / "techwright.yml")
+    made = {s.name: (s.type, s.output.relative_to(root.resolve()).as_posix(), s.options.get("source"))
+            for s in config.generators}  # fmt: skip
+    assert made["arch-context"] == ("c4", "arch/generated/context.md", "arch/model/workspace.dsl")
+    assert made["arch-decisions"] == ("adr-index", "arch/generated/decisions.md", "arch/decisions")
+    assert made["coverage-arch"][1] == "arch/coverage.md"
+    assert "arch-glossary" not in made and made["mine"][1] == "arch/generated/glossary.md"  # techwright.yml's own
+    with pytest.raises(ConfigError, match=r"unknown key 'nope' in blueprint \(\./ours\): views\.generators\[0\]"):
+        parse_config({"blueprint": "./ours"},
+                     _own(root, "views:\n  generators:\n    - {type: glossary, output: x.md, nope: 1}\n"))  # fmt: skip
+
+
+def _own(root, text):
+    (root / "ours").mkdir(exist_ok=True)
+    (root / "ours" / "blueprint.yml").write_text(text)
+    return root
+
+
+def test_the_c4_generator_writes_one_page_for_a_chapter_to_include(tmp_path):
+    import shutil
+    from pathlib import Path
+
+    from techwright.generators.builtin import c4
+
+    shutil.copy(Path(__file__).parent / "fixtures" / "c4" / "workspace.json", tmp_path / "workspace.json")
+    config = parse_config({"content": {"generators": [
+        {"name": "ctx", "type": "c4", "output": "gen/ctx.md", "source": "workspace.json",
+         "levels": ["context", "deployment"], "diagrams": "none", "heading_offset": 1},
+    ]}}, tmp_path)  # fmt: skip
+    page = c4(config.generators[0], config)
+    assert page.startswith("<!-- Generated by techwright from ../workspace.json.")
+    assert page.count("Generated by") == 1 and "\n---\n" not in page  # no front matter to land mid-chapter
+    assert "\n## Big Bank plc\n" in page and "\n## Deployment\n" in page
+    with pytest.raises(ConfigError, match="needs source"):
+        parse_config({"content": {"generators": [{"name": "c", "type": "c4", "output": "c.md"}]}}, tmp_path)
+
+
+def test_requirements_are_traced_with_their_fields_elements_and_tests(tmp_path):
+    from techwright.generators.builtin import requirements
+
+    (tmp_path / "reqs").mkdir()
+    (tmp_path / "tests").mkdir()
+    (tmp_path / "reqs" / "orders.md").write_text(
+        "---\nid: FR-001\nstatus: approved\nchapter: '5'\n---\n# Orders\n\nMet by [[c4:Shop/Orders]].\n"
+    )
+    (tmp_path / "reqs" / "speed.md").write_text("---\nid: QR-001\nstatus: proposed\n---\n# Speed\n\nSee FR-001.\n")
+    (tmp_path / "tests" / "test_orders.py").write_text("def test_orders():  # FR-001\n    pass\n")
+    config = parse_config({"content": {"generators": [
+        {"name": "t", "type": "requirements", "output": "reqs/trace.md", "sources": ["reqs/*.md"],
+         "fields": ["status", "chapter", "elements"], "tests": ["tests/**/*.py"]},
+    ]}}, tmp_path)  # fmt: skip
+    page = requirements(config.generators[0], config)
+    assert "2 requirements: 1 approved, 1 proposed. 1 with no test: QR-001." in page
+    assert "| Requirement | Defined | Status | Chapter | Elements | Referred to | Tests |" in page
+    assert ("| FR-001 | [orders.md:2](orders.md) | approved | 5 | Shop/Orders | [speed.md:7](speed.md) "
+            "| [test_orders.py:1](../tests/test_orders.py) |") in page  # fmt: skip
+    assert "| QR-001 | [speed.md:2](speed.md) | proposed |  |  | none | none |" in page
+
+
+@pytest.mark.parametrize("name", ["arc42", "requirements", "johnny-decimal"])
+def test_a_new_space_of_a_shipped_blueprint_lints_clean(tmp_path, name):
+    from techwright import wiki
+
+    folder = tmp_path / "p"
+    folder.mkdir()
+    make_project(folder, Choices("Shop", blueprint=name))
+    config = load_config(folder / "techwright.yml")
+    linter = DocLinter(config=config.lint)
+    found = [
+        (f.relative_to(folder).as_posix(), i.rule, i.message)
+        for f in wiki.markdown_files(folder)
+        for i in linter.lint_text(f.read_text(encoding="utf-8"), f)
+        if i.category in ("Structure", "Directive")
+    ]
+    assert found == []  # the chapters include what the generators write, which is not missing before they run

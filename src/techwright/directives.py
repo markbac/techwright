@@ -229,11 +229,12 @@ def _expand(
     return out
 
 
-def check(text: str, file: Path) -> list[Problem]:
+def check(text: str, file: Path, generated: frozenset[Path] = frozenset()) -> list[Problem]:
     """Mistakes in the directives of one file that do not need variables or conditions to find.
 
-    That is: an [[ENDIF]] with nothing open, a block never closed, an include whose file is missing, and
-    the mistakes of [[LISTTABLE]] tables and their [[BLOCK:]]s.
+    That is: an [[ENDIF]] with nothing open, a block never closed, an include whose file is missing (unless it is
+    one of the ``generated`` files, which a generator writes before a build), and the mistakes of [[LISTTABLE]]
+    tables and their [[BLOCK:]]s.
     """
     problems: list[Problem] = []
     fence = Fence()
@@ -259,7 +260,7 @@ def check(text: str, file: Path) -> list[Problem]:
                 problems.append(Problem(number, "[[ENDIF]] has no [[IF:]] or [[NOT:]] before it"))
         elif match := (_INCLUDE_CODE.match(line) or _INCLUDE.match(line)):
             target = (Path(file).parent / match["path"]).resolve()
-            if not target.is_file():
+            if not target.is_file() and target not in generated:
                 problems.append(Problem(number, f"included file not found: {match['path']}"))
     problems += [Problem(n, "[[IF:]] or [[NOT:]] is never closed with [[ENDIF]]") for n in open_lines]
     rich.close()

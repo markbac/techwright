@@ -70,6 +70,7 @@ class Register:
     entries: list[Entry] | None = None
     start: int | None = None
     allowed: dict[str, list[str]] | None = None  # prefixes, types, classifications: the only values allowed
+    ids: list[Entry] | None = None  # Johnny.Decimal IDs (11.04) given to pages: a list of their own
 
     def next_number(self, kind: str, prefix: str | None = None) -> str:
         found = [m for m in (_SEQUENCE.search(e.number) for e in self.entries or []) if m]
@@ -94,6 +95,8 @@ class Register:
             data["start"] = self.start
         data.update({key: values for key, values in (self.allowed or {}).items() if values})
         data["documents"] = [vars(e) for e in self.entries or []]
+        if self.ids:
+            data["ids"] = [vars(e) for e in self.ids]
         body = yaml.safe_dump(data, sort_keys=False, allow_unicode=True, width=120)
         self.path.write_text(REGISTER_HEADER + body, encoding="utf-8")
 
@@ -118,11 +121,15 @@ def load_register(root: Path) -> Register:
         raise NewError(f"Cannot read {path}: {exc}") from exc
     if not isinstance(data, dict) or not isinstance(data.get("documents") or [], list):
         raise NewError(f"{path} must have a 'documents' list")
-    entries = []
-    for index, item in enumerate(data.get("documents") or []):
-        if not isinstance(item, dict) or not item.get("number"):
-            raise NewError(f"{path}: documents[{index}] has no number")
-        entries.append(Entry(str(item["number"]), str(item.get("title") or ""), str(item.get("file") or "")))
+    entries, ids = [], []
+    for key, found in (("documents", entries), ("ids", ids)):
+        listed = data.get(key) or []
+        if not isinstance(listed, list):
+            raise NewError(f"{path}: {key} must be a list")
+        for index, item in enumerate(listed):
+            if not isinstance(item, dict) or not item.get("number"):
+                raise NewError(f"{path}: {key}[{index}] has no number")
+            found.append(Entry(str(item["number"]), str(item.get("title") or ""), str(item.get("file") or "")))
     start = data.get("start")
     if start is not None and (not isinstance(start, int) or isinstance(start, bool) or start < 1):
         raise NewError(f"{path}: start must be a whole number from 1")
@@ -134,7 +141,7 @@ def load_register(root: Path) -> Register:
         if not isinstance(values, list) or not all(isinstance(v, (str, int)) and str(v).strip() for v in values):
             raise NewError(f"{path}: {key} must be a list of values, such as [{LISTS[key]}]")
         allowed[key] = [str(v).strip() for v in values]
-    return Register(path, str(data.get("prefix") or ""), entries, start, allowed)
+    return Register(path, str(data.get("prefix") or ""), entries, start, allowed, ids)
 
 
 def existing_numbers(root: Path) -> list[Entry]:
@@ -187,7 +194,8 @@ NEW_EXAMPLES = """examples:
   techwright new --title "Overview" --type OV --format pptx
   techwright new notes/pump-control.md --type TN   number an existing Markdown file
   techwright new --scan                            add existing build files to the register
-  techwright new --scan --start 100                and begin new numbers at 100"""
+  techwright new --scan --start 100                and begin new numbers at 100
+  techwright new --page --title "Office lease"     a page of this space's blueprint (11.04 in a Johnny.Decimal category)"""
 
 
 def build_parser() -> argparse.ArgumentParser:
@@ -233,11 +241,44 @@ def build_parser() -> argparse.ArgumentParser:
         metavar="N",
         help="New numbers begin at N, skipping any taken (kept in the register), and make no document",
     )
+    parser.add_argument(
+        "--page", metavar="TYPE", nargs="?", const="",
+        help="Make a page of this space's blueprint here instead, of TYPE (default: its first type), from its "
+        "template. In a Johnny.Decimal space it goes in this category folder with the category's next ID, "
+        "recorded in the register",
+    )  # fmt: skip
     parser.add_argument("-y", "--yes", action="store_true", help="Ask nothing: take the defaults for what is not given")
     noise = parser.add_mutually_exclusive_group()
     noise.add_argument("-q", "--quiet", action="store_true", help="Only show warnings and errors")
     noise.add_argument("-v", "--verbose", action="store_true", help="Show debug detail")
     return parser
+
+
+def make_page(folder: Path, kind: str, title: str | None, author: str | None, ask, today: datetime.date) -> Path:
+    """A page of the blueprint of the space ``folder`` is in, made in ``folder`` (or its type's folder)."""
+    from .blueprint import BlueprintError, space_of
+
+    folder = folder.resolve()
+    found = space_of(folder, find_root(folder))
+    if found is None:
+        raise NewError("This folder is in no space with a blueprint: name one with blueprint: in techwright.yml")
+    space, used = found
+    if not used.types:
+        raise NewError(f"The blueprint {used.name} has no page types")
+    kind = kind or next(iter(used.types))
+    title = _asker(ask)("Title", title, "").strip()
+    if not title:
+        raise NewError("A title is needed (--title)")
+    try:
+        relative, text = used.new_page(kind, title, (author or _git_name()).strip(), today, space=space, at=folder)
+    except BlueprintError as exc:
+        raise NewError(str(exc)) from None
+    path = space / relative
+    if path.exists():
+        raise NewError(f"{path} already exists")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_text(text, encoding="utf-8")
+    return path
 
 
 def _asker(ask: Callable[[str], str] | None) -> Callable[[str, str | None, str], str]:
@@ -428,6 +469,17 @@ def run_new(argv: Sequence[str] | None = None) -> int:
     ask = None if args.yes or not sys.stdin.isatty() else input
     if ask:
         restore_console_input()
+    if args.page is not None:
+        try:
+            path = make_page(Path.cwd(), args.page, args.title, args.author, ask, datetime.date.today())
+        except NewError as exc:
+            print(f"Error: {exc}", file=sys.stderr)
+            return 1
+        except OSError as exc:
+            print(f"Error: cannot write: {exc.strerror or exc}", file=sys.stderr)
+            return 1
+        print(f"made      {os.path.relpath(path)}")
+        return 0
     if args.scan or args.start is not None:
         try:
             register, added = update(Path.cwd(), args.scan, args.start, args.prefix)

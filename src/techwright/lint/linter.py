@@ -8,7 +8,7 @@ from pathlib import Path
 
 from collections.abc import Callable
 
-from techwright import directives, wiki
+from techwright import directives, query, wiki
 from techwright.runtime import Runtime
 from techwright.errors import ConversionError, EnvironmentProblem
 from techwright.files import MARKDOWN_SUFFIXES, find_markdown
@@ -104,8 +104,12 @@ class DocLinter:
             severity = self.config.severities.get(RULE_DIRECTIVE, "error")
             issues += [
                 LintIssue(file, p.line, RULE_DIRECTIVE, "Directive", p.message, severity)
-                for p in directives.check(text, file)
+                for p in directives.check(text, file, self.config.generated)
             ]
+            issues += [
+                LintIssue(file, line, RULE_DIRECTIVE, "Directive", message, severity)
+                for line, message in query.problems(text)
+            ]  # a ```query fence is read like a directive
         issues += self._wiki_links(text, file)
         if file.resolve() not in self.config.posters:  # captions and the like are document conventions, not a poster's
             issues += structure.check_file(file, text, self.config.structure)
@@ -119,7 +123,7 @@ class DocLinter:
         if resolver is None:
             resolver = self._resolvers[file.resolve().parent] = wiki.Resolver.for_file(file)
         issues = []
-        for line, kind, message in resolver.problems(text, file):
+        for line, kind, message in resolver.problems(text, file, self.config.generated):
             rule = RULE_BROKEN_LINK if kind == "broken" else RULE_C4_LINK if kind == "c4" else RULE_WIKI
             if rule not in self.config.disabled_rules:
                 issues.append(self._graded(LintIssue(file, line, rule, "Link", message)))

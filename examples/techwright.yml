@@ -261,3 +261,6 @@ spaces:
   userdocs:                            # Diátaxis: page types, templates, checks and a coverage page
     path: docs/userdocs
     blueprint: diataxis
+  requirements:                        # one page per requirement, traced to the C4 model and the tests
+    path: docs/requirements
+    blueprint: requirements

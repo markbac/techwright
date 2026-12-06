@@ -11,7 +11,7 @@ import re
 from dataclasses import dataclass
 from pathlib import Path
 
-from techwright import directives, wiki
+from techwright import directives, query, wiki
 from techwright.directives import Fence
 from techwright.errors import ConversionError
 from techwright.markdown import FrontMatterError, Metadata, ParseError, parse, read_metadata
@@ -239,6 +239,7 @@ def join_sources(sources, variables: dict, conditions: dict, doc_id: str) -> Joi
         except UnicodeDecodeError as exc:
             raise ConversionError(f"Cannot read '{source.file}': it is not valid UTF-8 ({exc.reason})") from exc
         text = directives.expand(text, source.file, variables, conditions, tables=True)
+        text = query.expand(text, source.file)  # ```query fences become the tables they ask for
         warn_unclosed_fence(text, str(source.file))
         front, body = split_front_matter(text)
         metadata = read_front_matter(front, source.file)

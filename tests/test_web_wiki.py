@@ -140,7 +140,13 @@ def test_the_capture_page_can_be_added_to_a_home_screen(root):
 def test_a_blueprint_gives_new_pages_of_a_type_and_an_archive_that_keeps_links(root):
     with server(root) as client:
         assert client.get("/api/blueprint", params={"path": "demo/home.md"}).json() == {}
-        assert [b["name"] for b in client.get("/api/blueprints").json()] == ["diataxis", "para"]
+        assert [b["name"] for b in client.get("/api/blueprints").json()] == [
+            "arc42",
+            "diataxis",
+            "johnny-decimal",
+            "para",
+            "requirements",
+        ]
         used = client.post("/api/blueprint/use", json={"path": "demo", "blueprint": "para"}).json()
         assert "demo/techwright.yml" in used["written"] and "demo/index.md" in used["written"]
         assert client.post("/api/blueprint/use", json={"path": "demo", "blueprint": "para"}).status_code == 409

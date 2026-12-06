@@ -20,7 +20,7 @@ This guide is for the people who write and build documentation with techwright. 
 | Command | What it does |
 |---|---|
 | `techwright init` | Starts a project: `techwright.yml`, a first document, and optionally a C4 model, templates and a site |
-| `techwright new` | Starts a legacy document, or numbers an existing Markdown file, from `doc-numbers.yml` at the repository root |
+| `techwright new` | Starts a legacy document, or numbers an existing Markdown file, from `doc-numbers.yml` at the repository root; with `--page`, makes a page of the space's blueprint |
 | `techwright build` | Builds every document described in `techwright.yml`, after its generators and, on request, lint, and then the site |
 | `techwright docx` | Converts Markdown files to Word |
 | `techwright slides` | Converts Markdown files to PowerPoint, or to an HTML deck with `-f html` |

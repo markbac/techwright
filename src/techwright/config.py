@@ -7,6 +7,7 @@ names its place (``documents.guide.sources[1].page_brek``), never a setting that
 from __future__ import annotations
 
 import logging
+import os
 import re
 from dataclasses import dataclass, field, replace
 from pathlib import Path
@@ -332,6 +333,13 @@ def _apply_blueprints(config: ProjectConfig, own: str | None) -> None:
                 options = {"source": str(folder), "types": list(blueprint.types), **options}
                 name = "coverage" if folder == config.root.resolve() else f"coverage-{folder.name}"
                 config.generators.append(GeneratorSpec(name, "coverage", output, options))
+        space = Path(os.path.relpath(folder, config.root.resolve())).as_posix()
+        prefix = "" if folder == config.root.resolve() else f"{folder.name}-"
+        for index, entry in enumerate(blueprint.generators):
+            spec = _generator(_in_space(entry, space), f"{where} ({blueprint.name}): views.generators[{index}]",
+                              folder, prefix)  # fmt: skip
+            if spec.output not in {s.output for s in config.generators}:  # techwright.yml's own come first
+                config.generators.append(spec)
     config.lint.generated = frozenset(spec.output.resolve() for spec in config.generators)
 
 
@@ -526,34 +534,50 @@ def _parse_build(data: dict, root: Path) -> BuildSettings:
 
 def _parse_content(data: dict, root: Path) -> list[GeneratorSpec]:
     """``content.generators``: a list of generators, each with a type, an output file and its own options."""
-    from .generators.builtin import OPTIONS
 
     _only(data, ("generators",), "content")
     raw = _typed(data, "generators", list, "content", [])
     specs: list[GeneratorSpec] = []
     for index, entry in enumerate(raw):
         place = f"content.generators[{index}]"
-        entry = _mapping(entry, place)
-        kind = entry.get("type")
-        if not isinstance(kind, str) or not kind:
-            raise ConfigError(f"{place} needs a type, such as glossary, documents, openapi or command")
-        if "output" not in entry:
-            raise ConfigError(f"{place} needs an output: the Markdown file it writes")
-        options = {k: v for k, v in entry.items() if k not in ("type", "name", "output")}
-        if kind in OPTIONS:  # a type of another package checks its own options
-            known = [o.lstrip("*") for o in OPTIONS[kind]]
-            _only(options, known, place)
-            missing = [o[1:] for o in OPTIONS[kind] if o.startswith("*") and o[1:] not in options]
-            if missing:
-                raise ConfigError(f"{place} ({kind}) needs {', '.join(missing)}")
-        output = _path(root, entry["output"], f"{place}.output")
-        name = str(entry.get("name") or output.stem)
-        if name in {spec.name for spec in specs}:
-            raise ConfigError(f"{place}: two generators are called '{name}'. Give one a name")
-        if output in {spec.output for spec in specs}:
+        spec = _generator(_mapping(entry, place), place, root)
+        if spec.name in {s.name for s in specs}:
+            raise ConfigError(f"{place}: two generators are called '{spec.name}'. Give one a name")
+        if spec.output in {s.output for s in specs}:
             raise ConfigError(f"{place}: another generator already writes {entry['output']}")
-        specs.append(GeneratorSpec(name, kind, output, options))
+        specs.append(spec)
     return specs
+
+
+def _generator(entry: dict, place: str, base: Path, prefix: str = "") -> GeneratorSpec:
+    """One generator: its type, its output (relative to ``base``) and its options, checked against its type's."""
+    from .generators.builtin import OPTIONS
+
+    kind = entry.get("type")
+    if not isinstance(kind, str) or not kind:
+        raise ConfigError(f"{place} needs a type, such as glossary, documents, openapi or command")
+    if "output" not in entry:
+        raise ConfigError(f"{place} needs an output: the Markdown file it writes")
+    options = {k: v for k, v in entry.items() if k not in ("type", "name", "output")}
+    if kind in OPTIONS:  # a type of another package checks its own options
+        known = [o.lstrip("*") for o in OPTIONS[kind]]
+        _only(options, known, place)
+        missing = [o[1:] for o in OPTIONS[kind] if o.startswith("*") and o[1:] not in options]
+        if missing:
+            raise ConfigError(f"{place} ({kind}) needs {', '.join(missing)}")
+    output = _path(base, entry["output"], f"{place}.output")
+    return GeneratorSpec(prefix + str(entry.get("name") or output.stem), kind, output, options)
+
+
+def _in_space(value: Any, space: str) -> Any:
+    """``{space}`` in the strings of a blueprint's option, as the space's folder below the project."""
+    if isinstance(value, str):
+        return value.replace("{space}", space)
+    if isinstance(value, list):
+        return [_in_space(item, space) for item in value]
+    if isinstance(value, dict):
+        return {key: _in_space(item, space) for key, item in value.items()}
+    return value
 
 
 def _parse_site(data: dict, root: Path, config: ProjectConfig) -> SiteConfig:

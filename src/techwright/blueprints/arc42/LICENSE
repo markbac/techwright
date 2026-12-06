@@ -1,0 +1,12 @@
+The arc42 blueprint of techwright
+
+The files of this folder (blueprint.yml, templates/ and skeleton/) are licensed under the Creative Commons
+Attribution-ShareAlike 4.0 International licence (CC BY-SA 4.0):
+https://creativecommons.org/licenses/by-sa/4.0/
+
+They are based on the arc42 template for documenting software architecture, by Dr. Peter Hruschka and Dr. Gernot
+Starke, https://arc42.org/, which is licensed under CC BY-SA 4.0. Changed: the twelve chapters are written as
+pages, with short guidance in techwright's own words, and chapters 3, 5, 7, 9 and 12 include pages that techwright
+writes from a C4 model, the decision records and a glossary. These files are not endorsed by the authors of arc42.
+
+This licence covers these files, not techwright (whose own licence is MIT) and not the pages you write.

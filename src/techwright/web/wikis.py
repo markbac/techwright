@@ -213,7 +213,8 @@ def install(app: FastAPI, people: People, workspace: Workspace, index: Index, ed
             raise WorkspaceError("Give the page a title")
         space, used = found
         try:
-            relative, text = used.new_page(body.type, body.title.strip(), request.state.user.name)
+            at = workspace.resolve(body.path) if body.path else space  # a numbered page goes in the category asked from
+            relative, text = used.new_page(body.type, body.title.strip(), request.state.user.name, space=space, at=at)
         except BlueprintError as exc:
             raise WorkspaceError(str(exc)) from None
         path = workspace.relative(space / relative)
@@ -222,6 +223,12 @@ def install(app: FastAPI, people: People, workspace: Workspace, index: Index, ed
             raise WorkspaceError(f"{path} is already there", 409)
         full = workspace.write_text(path, text)
         edited(request, full)
+        if used.numbering:  # the ID it took is in the register: committed with the page
+            from ..new import REGISTER, find_root
+
+            register = find_root(space) / REGISTER
+            if register.is_file() and (register == workspace.root or workspace.root in register.parents):
+                edited(request, register)
         index.update(full)
         return {"path": path}
 

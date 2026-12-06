@@ -7,3 +7,10 @@ The build writes the coverage page beside this one, a grid of topics by type tha
 - [[Calibrate the level sensor]]
 - [[Controller settings]]
 - [[Why two level sensors]]
+
+## Pages still to finish
+
+```query
+pages where status != "published" order by type, title
+show title, type, topic, status
+```

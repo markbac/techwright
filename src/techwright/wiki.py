@@ -102,6 +102,7 @@ def links(text: str) -> Iterator[Link]:
 def _parse(number: int, found: re.Match) -> Link:
     body = found.group("body")
     target, _, label = body.partition("|")
+    target = target.removesuffix("\\")  # [[page\|text]]: the pipe escaped, as it must be in a table cell
     target, _, heading = target.partition("#")
     space = None
     if ":" in target:
@@ -234,9 +235,10 @@ class Resolver:
         """Where the element a ``[[c4:…]]`` link names is defined, or None."""
         return self.elements().get(link.element.casefold()) if link.element else None
 
-    def problems(self, text: str, file: Path) -> list[tuple[int, str, str]]:
+    def problems(self, text: str, file: Path, generated: frozenset[Path] = frozenset()) -> list[tuple[int, str, str]]:
         """(line, kind, message) for each link that is broken, ambiguous, or a misspelt directive, and each
-        ``[[c4:…]]`` link to an element no workspace defines (kind ``c4``)."""
+        ``[[c4:…]]`` link to an element no workspace defines (kind ``c4``). A link to one of the ``generated`` files,
+        which a generator writes before a build, is not broken while it is not written yet."""
         found = []
         for link in links(text):
             if link.element is not None:
@@ -258,7 +260,8 @@ class Resolver:
             if link.space and link.space not in self.spaces:
                 found.append((link.line, "broken", f"{link.raw}: there is no space '{link.space}'"))
             elif not pages:
-                found.append((link.line, "broken", f"{link.raw}: no page is called '{link.page}'"))
+                if not self._to_be_written(link, file, generated):
+                    found.append((link.line, "broken", f"{link.raw}: no page is called '{link.page}'"))
             elif len(pages) > 1:
                 folder = self.spaces.get(link.space) if link.space else self.scope(file)
                 paths = [p.path.relative_to(folder).with_suffix("").as_posix() for p in pages]
@@ -267,6 +270,20 @@ class Resolver:
             elif link.heading and normalize(link.heading) not in {normalize(h) for h in pages[0].headings}:
                 found.append((link.line, "broken", f"{link.raw}: '{pages[0].title}' has no heading '{link.heading}'"))
         return found
+
+    def _to_be_written(self, link: Link, file: Path, generated: frozenset[Path]) -> bool:
+        """Whether a link that finds no page means a generated file of its space that is not written yet."""
+        folder = self.spaces.get(link.space) if link.space else self.scope(file)
+        if folder is None:
+            return False
+        wanted = normalize(link.page.strip("/").removesuffix(".md"))
+        for path in generated:
+            if path.exists() or folder not in path.parents:
+                continue
+            below = normalize(path.relative_to(folder).with_suffix("").as_posix())
+            if wanted in (below, normalize(path.stem)):
+                return True
+        return False
 
 
 def _spaces(root: Path) -> dict[str, Path]:
@@ -285,19 +302,34 @@ def _spaces(root: Path) -> dict[str, Path]:
             below += entries
             found.update({e.name: e.resolve() for e in entries if any((e / n).is_file() for n in CONFIG_NAMES)})
         level = below
-    config = next((root / n for n in CONFIG_NAMES if (root / n).is_file()), None)
-    if config:
-        try:
-            spaces = (yaml.safe_load(config.read_text(encoding="utf-8-sig")) or {}).get("spaces") or {}
-        except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError):
-            spaces = {}
-        for name, settings in spaces.items() if isinstance(spaces, dict) else ():
-            path = settings.get("path") if isinstance(settings, dict) else None
-            if isinstance(path, str) and path.strip() not in ("", "."):
-                folder = (root / path).resolve()
-                if root in folder.parents:
-                    found[str(name)] = folder
+    # The spaces the project's techwright.yml names, then those a project inside it names, where no other
+    # has the name: a space of an inner project is a space of the outer one too
+    for project in [root, *sorted(found.values(), key=lambda f: len(f.parts))]:
+        for name, folder in _named_spaces(project).items():
+            if project == root:
+                found[name] = folder
+            else:
+                found.setdefault(name, folder)
     return found
+
+
+def _named_spaces(project: Path) -> dict[str, Path]:
+    """The spaces under ``spaces:`` in the techwright.yml of ``project`` that are folders below it."""
+    config = next((project / n for n in CONFIG_NAMES if (project / n).is_file()), None)
+    if config is None:
+        return {}
+    try:
+        spaces = (yaml.safe_load(config.read_text(encoding="utf-8-sig")) or {}).get("spaces") or {}
+    except (yaml.YAMLError, OSError, UnicodeDecodeError, AttributeError):
+        return {}
+    named = {}
+    for name, settings in spaces.items() if isinstance(spaces, dict) else ():
+        path = settings.get("path") if isinstance(settings, dict) else None
+        if isinstance(path, str) and path.strip() not in ("", "."):
+            folder = (project / path).resolve()
+            if project.resolve() in folder.parents:
+                named[str(name)] = folder
+    return named
 
 
 # --- outputs ---------------------------------------------------------------------------------------------

@@ -17,6 +17,11 @@ Rule types
     ``front-matter``          the front matter ``fields`` a page needs or may have: ``required``, the allowed
                               ``values`` or a ``pattern`` for each.
     ``required-headings``     the ``headings`` a page needs, in that ``order`` unless ``order: false``.
+    ``content``               what the text of a page is like: ``steps: required`` (a numbered list) or
+                              ``steps: forbidden``, ``max_paragraph_words`` (no paragraph longer), and
+                              ``required_pattern`` (some line of the text must match it).
+    ``unique``                the front matter ``field`` has a value no other page of the space (or the project)
+                              has, such as the ID of a requirement.
 
 ``page_types`` limits a rule to pages whose front matter ``type`` is one of them. A blueprint's rules are also
 limited to the folder of the space that uses it.
@@ -27,6 +32,7 @@ Fenced code is never searched, and neither are inline code spans, so a document 
 from __future__ import annotations
 
 import logging
+import os
 import re
 from collections.abc import Iterator
 from dataclasses import dataclass
@@ -45,8 +51,9 @@ logger = logging.getLogger(__name__)
 CATEGORY = "Structure"
 TYPES = (
     "manifest-file-exists", "regex-line", "blank-line-between", "path-exists", "balanced-markers",
-    "requires-caption", "cross-file-anchors", "front-matter", "required-headings",
+    "requires-caption", "cross-file-anchors", "front-matter", "required-headings", "content", "unique",
 )  # fmt: skip
+STEPS = ("required", "forbidden")
 BLOCKS = ("table", "image", "fence", "line")
 # Rules of the createdocs bundle that techwright replaces: both callout spellings are accepted.
 SUPERSEDED = {"structure/admonition-legacy-format": "both callout spellings are accepted"}
@@ -55,7 +62,7 @@ _KEYS = {
     "id", "type", "enabled", "severity", "message", "pattern", "exclude_pattern", "scope_prefix", "open_pattern",
     "close_pattern", "unmatched_open_message", "unmatched_close_message", "block", "languages", "div_languages",
     "trigger_pattern", "required_pattern", "collision_severity", "collision_message", "fields", "headings", "order",
-    "page_types",
+    "page_types", "steps", "max_paragraph_words", "field",
 }  # fmt: skip
 _PATTERN_KEYS = ("pattern", "exclude_pattern", "open_pattern", "close_pattern", "trigger_pattern", "required_pattern")
 _REQUIRED = {
@@ -68,6 +75,8 @@ _REQUIRED = {
     "manifest-file-exists": (),
     "front-matter": ("fields",),
     "required-headings": ("headings",),
+    "content": (),
+    "unique": ("field",),
 }
 _FIELD_KEYS = ("required", "values", "pattern")  # fmt: skip
 
@@ -102,6 +111,9 @@ class StructureRule:
     order: bool = True
     page_types: tuple[str, ...] | None = None
     folder: Path | None = None  # only pages below it: set for a blueprint's rules, to the folder of its space
+    steps: str | None = None  # content: "required" or "forbidden"
+    max_paragraph_words: int | None = None  # content
+    field: str | None = None  # unique
 
 
 @dataclass(frozen=True)
@@ -171,6 +183,22 @@ def parse_rules(entries: Any, where: str = "lint.structure") -> list[StructureRu
                 raise StructureRuleError(f"{place}: headings must be a list of heading texts")
             extra["headings"] = tuple(headings)
             extra["order"] = bool(entry.get("order", True))
+        if kind == "content":
+            if "steps" in entry:
+                if entry["steps"] not in STEPS:
+                    raise StructureRuleError(f"{place}: steps must be required or forbidden")
+                extra["steps"] = entry["steps"]
+            if "max_paragraph_words" in entry:
+                words = entry["max_paragraph_words"]
+                if not isinstance(words, int) or isinstance(words, bool) or words < 1:
+                    raise StructureRuleError(f"{place}: max_paragraph_words must be a whole number from 1")
+                extra["max_paragraph_words"] = words
+            if not ({"steps", "max_paragraph_words", "required_pattern"} & set(entry)):
+                raise StructureRuleError(f"{place} (type content) needs steps, max_paragraph_words or required_pattern")
+        if kind == "unique":
+            if not isinstance(entry["field"], str) or not entry["field"]:
+                raise StructureRuleError(f"{place}: field must name a front matter field")
+            extra["field"] = entry["field"]
         if "page_types" in entry:
             types = entry["page_types"]
             if not isinstance(types, list) or not all(isinstance(t, str) for t in types):
@@ -321,7 +349,9 @@ def _applies(rule: StructureRule, file: Path, page_type: Any) -> bool:
 
 def check_file(file: Path, text: str, rules: list[StructureRule]) -> list[LintIssue]:
     """Findings of every enabled per-file rule for one file."""
-    meta, places = front_matter(text) if any(r.folder or r.page_types or r.fields for r in rules) else ({}, {})
+    meta, places = (
+        front_matter(text) if any(r.folder or r.page_types or r.fields or r.field for r in rules) else ({}, {})
+    )
     active = [r for r in rules if r.enabled and _applies(r, file, meta.get("type"))]
     lines = text.splitlines()
     issues: list[LintIssue] = []
@@ -363,6 +393,10 @@ def check_file(file: Path, text: str, rules: list[StructureRule]) -> list[LintIs
         issues += _front_matter(file, meta, places, rule)
     for rule in by_type["required-headings"]:
         issues += _headings(file, lines, rule)
+    for rule in by_type["content"]:
+        issues += _content(file, lines, rule)
+    for rule in by_type["unique"]:
+        issues += _unique(file, meta, places, rule)
     if by_type["requires-caption"]:
         issues += _captions(file, lines, by_type["requires-caption"])
     return sorted(issues, key=lambda i: (i.line, i.rule))
@@ -379,7 +413,7 @@ def _front_matter(file: Path, meta: dict, places: dict[str, int], rule: Structur
         value = meta[field.name]
         line = places.get(field.name, 1)
         for item in value if isinstance(value, list) else [value]:
-            if field.values is not None and str(item) not in field.values:
+            if field.values is not None and str(item).casefold() not in {v.casefold() for v in field.values}:
                 issues.append(_issue(rule, file, line,
                                      f"{field.name} is '{item}': it may be {', '.join(field.values)}"))  # fmt: skip
             elif field.pattern is not None and not field.pattern.search(str(item)):
@@ -401,6 +435,108 @@ def _headings(file: Path, lines: list[str], rule: StructureRule) -> list[LintIss
             issues.append(_issue(rule, file, place, f"'{heading}' should come after '{last_name}'"))
         else:
             last, last_name = place, heading
+    return issues
+
+
+_STEP = re.compile(r"^ {0,3}\d{1,3}[.)][ \t]+\S")
+_NOT_PROSE = re.compile(r"^ {0,3}(#{1,6}\s|[-*+]\s|\d{1,3}[.)]\s|>|\||:::|\[\[|<!--|!\[|-{3,}\s*$|\*{3,}\s*$)")
+
+
+def _content(file: Path, lines: list[str], rule: StructureRule) -> list[LintIssue]:
+    """What a page's text is like: numbered steps, paragraph length, a phrase it must have."""
+    live = list(live_lines(lines))
+    issues = []
+    steps = [number for number, line in live if _STEP.match(line)]
+    if rule.steps == "required" and not steps:
+        issues.append(_issue(rule, file, 1, rule.message or "the page needs numbered steps (1. 2. 3.)"))
+    if rule.steps == "forbidden":
+        issues += (
+            [_issue(rule, file, steps[0], rule.message or "the page should not have numbered steps")] if steps else []
+        )
+    if rule.max_paragraph_words:
+        start, words = None, 0
+        for number, line in [*live, (len(lines) + 1, "")]:
+            if line.strip() and not _NOT_PROSE.match(line):
+                start = number if start is None else start
+                words += len(re.findall(r"\w+", _BACKTICKS.sub("", line)))
+                continue
+            if start is not None and words > rule.max_paragraph_words:
+                issues.append(_issue(rule, file, start, rule.message or f"a paragraph of {words} words: keep "
+                                     f"paragraphs to {rule.max_paragraph_words} words or put the facts in a list or table"))  # fmt: skip
+            start, words = None, 0
+    if rule.required_pattern is not None and not _states(live, rule.required_pattern):
+        issues.append(
+            _issue(rule, file, 1, rule.message or f"the page needs text matching {rule.required_pattern.pattern}")
+        )
+    return issues
+
+
+def _states(live: list[tuple[int, str]], pattern: re.Pattern) -> bool:
+    """A line of text matches, or a heading matches and its section has text: an empty heading from a template
+    states nothing."""
+    for index, (_, line) in enumerate(live):
+        if not pattern.search(line):
+            continue
+        if not _HEADING.match(line):
+            return True
+        for _, after in live[index + 1 :]:
+            if _HEADING.match(after):
+                break
+            if after.strip():
+                return True
+    return False
+
+
+_SEEN: dict[tuple[Path, str], tuple[tuple, dict[str, list[tuple[Path, int]]]]] = {}
+
+
+def _values(meta: dict, name: str) -> list[str]:
+    value = meta.get(name)
+    if value in (None, ""):
+        return []
+    return [str(v).strip() for v in (value if isinstance(value, list) else [value]) if str(v).strip()]
+
+
+def _owners(scope: Path, name: str) -> dict[str, list[tuple[Path, int]]]:
+    """Each value of the field across the pages below ``scope``, with the pages and lines that have it."""
+    from techwright.wiki import markdown_files
+
+    files = list(markdown_files(scope))
+    signature = tuple((p, p.stat().st_mtime_ns) for p in files)
+    cached = _SEEN.get((scope, name))
+    if cached and cached[0] == signature:
+        return cached[1]
+    owners: dict[str, list[tuple[Path, int]]] = {}
+    for path in files:
+        try:
+            meta, places = front_matter(path.read_text(encoding="utf-8-sig"))
+        except (OSError, UnicodeDecodeError):
+            continue
+        for value in _values(meta, name):
+            owners.setdefault(value.casefold(), []).append((path.resolve(), places.get(name, 1)))
+    _SEEN[(scope, name)] = (signature, owners)
+    return owners
+
+
+def _unique(file: Path, meta: dict, places: dict[str, int], rule: StructureRule) -> list[LintIssue]:
+    """The field's value is had by this page alone, in the rule's folder (a blueprint's space) or the project."""
+    values = _values(meta, rule.field)
+    if not values:
+        return []
+    if rule.folder is not None:
+        scope = rule.folder
+    else:
+        from techwright.wiki import Resolver
+
+        scope = Resolver.for_file(file).root
+    owners = _owners(Path(scope).resolve(), rule.field)
+    issues = []
+    for value in values:
+        others = [p for p, _ in owners.get(value.casefold(), []) if p != Path(file).resolve()]
+        if others:
+            names = ", ".join(os.path.relpath(p, Path(file).resolve().parent).replace("\\", "/") for p in others)
+            issues.append(_issue(rule, file, places.get(rule.field, 1),
+                                 rule.message or f"{rule.field} '{value}' is also given to {names}"))  # fmt: skip
     return issues
 
 
@@ -467,7 +603,7 @@ def _captions(file: Path, lines: list[str], rules: list[StructureRule]) -> list[
             ):
                 end += 1
             wanted = fenced is not None and (not fenced.languages or language in fenced.languages)
-            if wanted and not captioned(end + 1, fenced, i):
+            if wanted and language != "query" and not captioned(end + 1, fenced, i):  # a query becomes a table
                 issues.append(_issue(fenced, file, min(end + 1, count), fenced.message))
             i = end + 1
             continue

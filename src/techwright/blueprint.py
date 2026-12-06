@@ -2,7 +2,7 @@
 
 A blueprint is a folder with a ``blueprint.yml``, page templates and a skeleton. One is named in ``techwright.yml``
 with ``blueprint:`` (for the project's folder) or under a space of ``spaces:``, by the name of a blueprint shipped
-with techwright (``diataxis``, ``para``) or by a path (``./blueprints/ours``). ``blueprint.yml`` holds:
+with techwright (``arc42``, ``diataxis``, ``johnny-decimal``, ``para``, ``requirements``) or by a path (``./blueprints/ours``). ``blueprint.yml`` holds:
 
 ``title``, ``description``, ``licence``
     What it is, and the licence of its files when that is not techwright's own.
@@ -15,12 +15,16 @@ with techwright (``diataxis``, ``para``) or by a path (``./blueprints/ours``). `
     More structure rules (``lint.structure``), for the pages of the space only.
 ``views``
     ``coverage``: a page the build writes, of what is written and what is missing (the ``coverage`` generator).
+    ``generators``: more pages the build writes, as under ``content.generators``: each a ``type``, an ``output``
+    (below the space) and its options. ``{space}`` in an option is the space's folder, from the project's.
 ``archive``
     A folder that "Archive" in the web editor moves a page or folder to, changing the links to it.
+``numbering``
+    ``johnny-decimal``: a new page is made in a category folder and given its next ID (see ``johnny``).
 
 The ``skeleton`` folder beside it is copied into a new space by ``techwright init --blueprint``, and a template's
 first lines, when they are an HTML comment, are notes about the template (its guidance and attribution), which are
-not copied into the page. ``{{title}}``, ``{{date}}``, ``{{author}}``, ``{{type}}`` and ``{{name}}`` are filled in.
+not copied into the page. ``{{title}}``, ``{{date}}``, ``{{author}}``, ``{{type}}``, ``{{name}}`` and, when numbered, ``{{id}}`` are filled in.
 """
 
 from __future__ import annotations
@@ -37,7 +41,8 @@ from .lint.structure import Field, StructureRule, StructureRuleError, parse_rule
 
 SHIPPED = Path(__file__).with_name("blueprints")
 FILE = "blueprint.yml"
-_KEYS = ("title", "description", "licence", "types", "schema", "rules", "views", "archive")
+_KEYS = ("title", "description", "licence", "types", "schema", "rules", "views", "archive", "numbering")
+NUMBERINGS = ("johnny-decimal",)
 _TYPE_KEYS = ("title", "description", "folder", "template", "schema", "headings")
 _COVERAGE_KEYS = ("output", "by", "chapters", "topic", "stub_words", "title")
 _NOTES = re.compile(r"\A\s*<!--.*?-->[ \t]*\n+", re.DOTALL)
@@ -68,6 +73,8 @@ class Blueprint:
     rules: tuple[StructureRule, ...] = ()
     coverage: dict[str, Any] | None = None
     archive: str | None = None
+    generators: tuple[dict[str, Any], ...] = ()  # views.generators, as written
+    numbering: str | None = None  # "johnny-decimal": new pages are numbered from doc-numbers.yml
 
     @property
     def skeleton(self) -> Path:
@@ -84,13 +91,32 @@ class Blueprint:
                                            folder=space / page_type.folder))  # fmt: skip
         return rules
 
-    def new_page(self, kind: str, title: str, author: str = "", today: datetime.date | None = None) -> tuple[str, str]:
-        """The path below the space and the text of a new page of a type."""
+    def new_page(
+        self, kind: str, title: str, author: str = "", today: datetime.date | None = None,
+        *, space: Path | None = None, at: Path | None = None,
+    ) -> tuple[str, str]:  # fmt: skip
+        """The path below the space and the text of a new page of a type.
+
+        With ``numbering: johnny-decimal`` the page goes in the category folder at ``at`` (a folder or page of the
+        ``space``), named and given the category's next ID, which ``{{id}}`` in the template is. That ID is
+        recorded in ``doc-numbers.yml`` at once."""
         page_type = self.types.get(kind)
         if page_type is None:
             raise BlueprintError(f"The blueprint {self.name} has no page type '{kind}'. Types: {', '.join(self.types)}")
         template = page_type.template.read_text(encoding="utf-8") if page_type.template else "# {{title}}\n\n"
-        text = render(template, {"title": title, "type": kind, "author": author}, today)
+        values = {"title": title, "type": kind, "author": author}
+        if self.numbering == "johnny-decimal":
+            from .johnny import NumberingError, assign
+
+            if space is None:
+                raise BlueprintError(f"The blueprint {self.name} numbers its pages: say which space they are in")
+            try:
+                path, ident = assign(space, at or space, title)
+            except NumberingError as exc:
+                raise BlueprintError(str(exc)) from None
+            text = render(template, {**values, "id": ident}, today)
+            return Path(path).resolve().relative_to(Path(space).resolve()).as_posix(), text
+        text = render(template, values, today)
         folder = "" if page_type.folder in (".", "") else page_type.folder.strip("/") + "/"
         return f"{folder}{slug(title)}.md", text
 
@@ -163,7 +189,15 @@ def parse(data: Any, folder: Path, name: str) -> Blueprint:
     views = data.get("views") or {}
     if not isinstance(views, dict):
         raise BlueprintError(f"{where}: views must be a mapping")
-    _only(views, ("coverage",), f"{where}: views")
+    _only(views, ("coverage", "generators"), f"{where}: views")
+    generators = views.get("generators") or []
+    if not isinstance(generators, list) or not all(
+        isinstance(g, dict) and g.get("type") and g.get("output") for g in generators
+    ):
+        raise BlueprintError(f"{where}: views.generators must be a list of generators, each with a type and an output")
+    numbering = data.get("numbering")
+    if numbering is not None and numbering not in NUMBERINGS:
+        raise BlueprintError(f"{where}: numbering must be one of {', '.join(NUMBERINGS)}")
     coverage = views.get("coverage")
     if coverage is not None:
         if not isinstance(coverage, dict):
@@ -176,6 +210,7 @@ def parse(data: Any, folder: Path, name: str) -> Blueprint:
         licence=str(data["licence"]).strip() if data.get("licence") else None,
         types=types, rules=tuple(parsed), coverage=coverage,
         archive=str(data["archive"]).strip("/") if data.get("archive") else None,
+        generators=tuple(dict(g) for g in generators), numbering=numbering,
     )  # fmt: skip
 
 

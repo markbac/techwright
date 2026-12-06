@@ -231,7 +231,14 @@ techwright web --root .. --default-role reader
 tutorials, how-to guides, reference and explanation, each with a `type` and a `topic` in its front matter.
 `techwright lint docs` checks their front matter and headings, `techwright build` writes `docs/userdocs/coverage.md`,
 a grid of topics by type with the gaps marked, and **New page of type…** in techwright web makes a page from a
-template. The [Blueprints](../docs/guide/17_blueprints.md) chapter of the user guide covers them.
+template. Its index ends with a query: a table of the pages still to finish, kept up to date by the build.
+
+`docs/requirements` has the requirements blueprint: a page for each requirement (`FR-001`, `QR-001`, `CR-001`) with
+its status, priority and arc42 chapter, and `[[c4:buffer]]`-style links to the elements of
+`architecture/workspace.dsl` that meet it. `techwright generate` writes `docs/requirements/traceability.md`, which
+lists each requirement with its references and the tests that name it (`tests/buffer.feature` names FR-001), and
+the space's index queries the requirements not yet verified. The [Blueprints](../docs/guide/17_blueprints.md)
+chapter of the user guide covers them, and arc42 and Johnny.Decimal too.
 
 ## Structurizr and C4
 
