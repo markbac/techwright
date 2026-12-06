@@ -16,7 +16,7 @@ from techwright.errors import ConversionError, exit_status
 from techwright.lint.config import LintConfig
 from techwright.runtime import RuntimeSettings, connect
 
-from .check import check_model
+from .check import check_workspace
 from .generate import LEVELS, generate
 from .model import load_workspace
 from .render import render_views
@@ -75,6 +75,25 @@ def build_parser() -> argparse.ArgumentParser:
     up.add_argument("--no-browser", action="store_true", help="Do not open the diagrams in a browser")
     for name, text in (("down", "Stop Structurizr Local"), ("status", "Say whether Local is running")):
         common(actions.add_parser(name, help=text))
+
+    changes = actions.add_parser(
+        "diff",
+        help="What changed in the model: elements, relationships, views and properties",
+        description="Compare two workspaces (OLD NEW), or one workspace in Git with --from (and --to)",
+    )
+    changes.add_argument("old", help="A .dsl or workspace.json file: the old version, or the one to read from Git")
+    changes.add_argument("new", nargs="?", help="The new version (default: OLD itself, at --to or as it is now)")
+    changes.add_argument("--from", dest="rev_from", metavar="REV", help="The commit, tag or branch of the old version")
+    changes.add_argument(
+        "--to", dest="rev_to", metavar="REV", help="The commit of the new version (default: the file as it is)"
+    )
+    changes.add_argument(
+        "--format", choices=("text", "markdown", "json"), default="text", help="How to write it (default: text)"
+    )
+    changes.add_argument("-c", "--config", help="techwright.yml to read (default: the nearest one)")
+    noise = changes.add_mutually_exclusive_group()
+    noise.add_argument("-q", "--quiet", action="store_true", help="Only show warnings and errors")
+    noise.add_argument("-v", "--verbose", action="store_true", help="Show debug detail")
     return parser
 
 
@@ -113,6 +132,8 @@ def run_c4(argv: Sequence[str] | None = None) -> int:
         if args.action == "lock":
             print(f"Pinned {lock_image(runtime(), root, args.tag)} in {root / LOCK}")
             return 0
+        if args.action == "diff":
+            return _diff(args, runtime, c4, cache)
         files = _find(args.workspace)
         if args.action in ("up", "down", "status"):
             return _stack(args, files, runtime, c4, root)
@@ -179,18 +200,52 @@ def _serve(stack: Stack) -> int:
 def _check(files: list[Path], runtime, c4: C4Settings, lint: LintConfig, strict: bool, cache: Path) -> int:
     worst = 0
     for file in files:
-        ws = load_workspace(workspace_json(file, cache, runtime, c4.cli))
-        issues = check_model(ws, file, lint)
+        ws, issues = check_workspace(file, cache, runtime, c4.cli, lint)
         for issue in issues:
             print(issue)
         errors = sum(i.severity == "error" for i in issues)
         warnings = sum(i.severity == "warning" for i in issues)
-        print(
-            f"{file}: {len(ws.elements)} element(s), {len(ws.relationships)} relationship(s), {len(ws.views)} view(s), "
-            f"{errors} error(s), {warnings} warning(s)"
-        )
+        size = (f"{len(ws.elements)} element(s), {len(ws.relationships)} relationship(s), {len(ws.views)} view(s), "
+                if ws else "")  # fmt: skip
+        print(f"{file}: {size}{errors} error(s), {warnings} warning(s)")
         worst = max(worst, 1 if errors or (strict and warnings) else 0)
     return worst
+
+
+def _diff(args: argparse.Namespace, runtime, c4: C4Settings, cache: Path) -> int:
+    """Exit status 0 with or without changes: a difference is not a failure."""
+    import json
+
+    from .diff import diff, workspace_at
+
+    old_file = Path(args.old)
+    new_file = Path(args.new) if args.new else old_file
+    for file in {old_file, new_file}:
+        if not file.is_file():
+            raise ConversionError(f"Path not found: {file}")
+
+    def read(file: Path, rev: str | None):
+        if rev:
+            found = workspace_at(file, rev, cache, runtime, c4.cli)
+            if found is None:
+                raise ConversionError(f"{file} was not there at {rev}")
+            return found
+        return load_workspace(workspace_json(file, cache, runtime, c4.cli))
+
+    if not args.new and not args.rev_from:
+        raise ConversionError("Give a second workspace, or --from REV to compare with an earlier commit")
+    result = diff(read(old_file, args.rev_from), read(new_file, args.rev_to))
+    if args.format == "json":
+        print(json.dumps(result.to_dict(), indent=2, ensure_ascii=False))
+    elif args.format == "markdown":
+        print(result.markdown(), end="")
+    else:
+        print(result.summary)
+        for change in result.changes:
+            print(f"  {change.kind:8} {change.what:12} {change.name}")
+            for detail in change.details:
+                print(f"           {'':12} {detail}")
+    return 0
 
 
 def _export(args: argparse.Namespace, files: list[Path], runtime, c4: C4Settings, cache: Path, root: Path) -> int:

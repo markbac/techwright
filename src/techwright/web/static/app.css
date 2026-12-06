@@ -311,3 +311,13 @@ pre.version-text { max-height: 60vh; overflow: auto; background: var(--code-bg);
 .hit.overdue .muted { color: var(--danger); }
 .capture textarea { padding: 8px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--bg); font: 16px/1.4 var(--sans); resize: vertical; }
 .login .ok { color: var(--ok); margin: 0; min-height: 1.2em; font-size: 13px; }
+
+/* C4 models: a workspace's elements with the pages that mention them, and what changed in the model */
+.c4-element { border-bottom: 1px solid var(--line); padding: 2px 0; }
+.hit.mention { padding: 2px 8px 2px 22px; font-size: 12.5px; }
+.model-changes { padding-left: 18px; }
+.model-changes > li { margin: 4px 0; }
+.model-changes > li.added > b { color: var(--ok); }
+.model-changes > li.removed > b { color: var(--danger); }
+.model-changes > li.changed > b { color: var(--warn); }
+.model-changes ul { color: var(--muted); font-size: 12.5px; }

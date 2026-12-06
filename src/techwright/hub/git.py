@@ -57,7 +57,20 @@ def ensure_repository(folder: Path) -> None:
     git(folder, "init", "-q", "-b", "main")
     # Outputs and the server's own files stay out, without a .gitignore the project did not ask for
     (folder / ".git" / "info").mkdir(parents=True, exist_ok=True)
-    (folder / ".git" / "info" / "exclude").write_text("build/\nout/\n.techwright/\n", encoding="utf-8")
+    (folder / ".git" / "info" / "exclude").write_text("build/\nout/\n.techwright/\n.structurizr/\n", encoding="utf-8")
+
+
+def exclude(folder: Path, pattern: str) -> None:
+    """Keep ``pattern`` out of the repository of ``folder`` in ``.git/info/exclude``, if it is not there already."""
+    top = toplevel(folder)
+    if top is None:
+        return
+    common = Path(git(top, "rev-parse", "--git-common-dir").strip())
+    target = (common if common.is_absolute() else top / common) / "info" / "exclude"
+    have = target.read_text(encoding="utf-8").splitlines() if target.is_file() else []
+    if pattern not in have:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_text("\n".join([*have, pattern]) + "\n", encoding="utf-8")
 
 
 def remote_url(folder: Path) -> str | None:

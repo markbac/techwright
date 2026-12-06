@@ -104,8 +104,9 @@ documents:
     document_number: SN-AD-001
     sources:
       - docs/includes/audience.md
+      - docs/architecture-overview.md                 # [[c4:…]] links to elements, to their catalogue rows
       - structurizr: architecture/workspace.json
-        levels: [context, containers, components, relationships, deployment]
+        levels: [context, containers, components, relationships, deployment, catalogue]
         heading_offset: 1
         # `browser` draws each view with Structurizr Local and headless Chromium, so the views look as
         # they do in Structurizr. `source` needs architecture/workspace.dsl: structurizr-cli writes

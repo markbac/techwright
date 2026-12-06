@@ -32,7 +32,8 @@ logger = logging.getLogger(__name__)
 
 COOKIE = "techwright_session"
 STATE_COOKIE = "techwright_github_state"
-OPEN_PATHS = ("/healthz", "/login", "/auth/", "/static/")  # reachable before signing in
+# Reachable before signing in. /c4/ is Structurizr Local, let through by its session's token (see arrange.py).
+OPEN_PATHS = ("/healthz", "/login", "/auth/", "/static/", "/c4/")
 LOGIN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$"
 
 

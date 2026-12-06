@@ -20,11 +20,14 @@ class RuntimeSettings:
     wsl_distro: str | None = None
 
 
-def connect(settings: RuntimeSettings | None = None, *, build_image: bool = True) -> Runtime:
-    """A runtime with the tool image ready. Builds the image on first use unless ``build_image`` is False."""
+def connect(settings: RuntimeSettings | None = None, *, build_image: bool = True, tools: bool = True) -> Runtime:
+    """A runtime with the tool image ready. Builds the image on first use unless ``build_image`` is False.
+    With ``tools`` False only the engine is wanted, to run an image of its own (Structurizr Local), so the
+    tool image is neither looked for nor built."""
     settings = settings or RuntimeSettings()
     runtime = Runtime(image.image_ref(), docker=settings.docker or "docker", wsl_distro=settings.wsl_distro)
-    image.ensure(runtime, allow_build=build_image)
+    if tools:
+        image.ensure(runtime, allow_build=build_image)
     return runtime
 
 

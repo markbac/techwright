@@ -35,6 +35,7 @@ class Relationship:
     tags: list[str] = field(default_factory=list)
     properties: dict[str, str] = field(default_factory=dict)
     linked_id: str | None = None  # the relationship an implied one comes from
+    identifier: str = ""  # its identifier in the DSL, when it was given one (r = a -> b)
 
 
 @dataclass
@@ -51,6 +52,7 @@ class Element:
     parent_id: str | None = None
     children: list["Element"] = field(default_factory=list)
     documentation: list["Section"] = field(default_factory=list)
+    identifier: str = ""  # its identifier in the DSL (parent.child under !identifiers hierarchical), when it has one
 
 
 class Person(Element):
@@ -165,6 +167,10 @@ def _props(value: Any) -> dict[str, str]:
     return {str(k): str(v) for k, v in sorted((value or {}).items()) if not str(k).startswith("structurizr.")}
 
 
+def _identifier(value: Any) -> str:
+    return str((value or {}).get("structurizr.dsl.identifier") or "")
+
+
 def _sections(items: Any) -> list[Section]:
     return [
         Section(
@@ -186,6 +192,7 @@ def _relationships(data: dict, where: str) -> list[Relationship]:
                 str(_need(raw, "id", place)), str(_need(raw, "sourceId", place)), str(_need(raw, "destinationId", place)),
                 str(raw.get("description") or ""), str(raw.get("technology") or ""), _tags(raw.get("tags")),
                 _props(raw.get("properties")), str(raw["linkedRelationshipId"]) if raw.get("linkedRelationshipId") else None,
+                _identifier(raw.get("properties")),
             )
         )  # fmt: skip
     return found
@@ -208,6 +215,7 @@ def _element(raw: dict, kind: str, where: str, parent: Element | None, ws: Works
         ],
         url=str(raw.get("url") or ""),
         parent_id=parent.id if parent else None,
+        identifier=_identifier(raw.get("properties")),
     )
     if isinstance(element, DeploymentNode):
         element.environment = str(raw.get("environment") or "")

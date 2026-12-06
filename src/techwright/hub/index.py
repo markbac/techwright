@@ -39,6 +39,8 @@ CREATE TABLE IF NOT EXISTS tasks (
 );
 """
 
+VERSION = 2  # 2: [[c4:…]] links are filed as c4:identifier
+
 _TASK = re.compile(r"^\s*[-*+]\s+\[(?P<mark>[ xX])\]\s+(?P<text>.+?)\s*$")
 _DUE = re.compile(r"\bdue:(?P<date>\d{4}-\d{2}-\d{2})\b")
 _FENCE = re.compile(r"^ {0,3}(`{3,}|~{3,})")
@@ -57,6 +59,12 @@ class Index:
         self.db = sqlite3.connect(self.file, check_same_thread=False, isolation_level=None)
         self.db.row_factory = sqlite3.Row
         self.db.executescript(SCHEMA)
+        if self.db.execute("PRAGMA user_version").fetchone()[0] < VERSION:
+            # Filed differently before: forgetting every page makes the next refresh index them all again
+            with self.db:
+                for table in ("pages", "sections", "links", "tasks"):
+                    self.db.execute(f"DELETE FROM {table}")
+            self.db.execute(f"PRAGMA user_version = {VERSION}")
 
     def _run(self, sql: str, *args) -> list[sqlite3.Row]:
         with self.lock:
@@ -105,7 +113,7 @@ class Index:
                                 (relative, section.line, section.title if section.path else "", section.body))  # fmt: skip
             for link in wiki.links(text):
                 self.db.execute("INSERT INTO links VALUES (?, ?, ?, ?)",
-                                (relative, link.line, wiki.normalize(link.page), link.raw))  # fmt: skip
+                                (relative, link.line, _target(link), link.raw))  # fmt: skip
             for line, task, done, due in _tasks(text):
                 self.db.execute("INSERT INTO tasks VALUES (?, ?, ?, ?, ?)", (relative, line, task, int(done), due))
 
@@ -168,11 +176,29 @@ class Index:
                 found.append({"path": row["path"], "line": row["line"], "link": row["raw"]})
         return found
 
+    def mentions(self, project: str, identifiers: list[str] | None = None) -> dict[str, list[dict]]:
+        """The ``[[c4:…]]`` links in a project's pages, by element identifier (in lower case): every element's, or
+        those of ``identifiers``."""
+        rows = self._run("SELECT * FROM links WHERE target LIKE 'c4:%' AND path LIKE ? ORDER BY path, line",
+                         project.rstrip("/") + "/%")  # fmt: skip
+        wanted = {i.casefold() for i in identifiers} if identifiers is not None else None
+        found: dict[str, list[dict]] = {}
+        for row in rows:
+            key = row["target"][3:]
+            if wanted is None or key in wanted:
+                found.setdefault(key, []).append({"path": row["path"], "line": row["line"], "link": row["raw"]})
+        return found
+
     def tasks(self, prefix: str = "", done: bool | None = False) -> list[dict]:
         sql = "SELECT * FROM tasks WHERE path LIKE ?" + ("" if done is None else " AND done = ?")
         args = [prefix + "%"] + ([] if done is None else [int(done)])
         rows = self._run(sql + " ORDER BY due IS NULL, due, path, line", *args)
         return [dict(row) | {"done": bool(row["done"])} for row in rows]
+
+
+def _target(link: wiki.Link) -> str:
+    """What a link is filed under: the page name as links compare it, or ``c4:`` and the element's identifier."""
+    return "c4:" + link.element.casefold() if link.element is not None else wiki.normalize(link.page)
 
 
 def _front(text: str) -> dict:

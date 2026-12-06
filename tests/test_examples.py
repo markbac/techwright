@@ -59,7 +59,7 @@ def test_the_config_loads_and_names_every_part():
         "interfaces",
         "release-notes",
     ]
-    assert config.documents["architecture"].sources[1].structurizr is not None
+    assert config.documents["architecture"].sources[2].structurizr is not None
     assert config.lint.vale.rules["Techwright.SentenceLength"].options == {"max": 35}
     assert config.lint.structure
     assert config.report is not None

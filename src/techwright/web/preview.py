@@ -19,7 +19,8 @@ import time
 from dataclasses import dataclass, field
 from pathlib import Path
 
-KINDS = {"document": "preview-document", "deck": "preview-deck", "poster": "preview-poster"}
+KINDS = {"document": "preview-document", "deck": "preview-deck", "poster": "preview-poster", "c4": "preview-c4"}
+MARKDOWN = (".md", ".markdown")
 IDLE = 3600  # a preview nobody has asked about for this long is forgotten
 TIMEOUT = 600
 
@@ -90,6 +91,10 @@ class PreviewManager:
         for preview in hit:
             if path.suffix.lower() == ".html" and path.parent == preview.output.parent:
                 continue  # one of the previews themselves
+            if preview.kind == "c4" and (
+                path.suffix.lower() in (*MARKDOWN, ".html") or preview.source.parent not in (path, *path.parents)
+            ):
+                continue  # a model is drawn from its own folder: a page elsewhere does not change it
             self.schedule(preview)
 
     def schedule(self, preview: Preview) -> None:

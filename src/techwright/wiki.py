@@ -8,6 +8,10 @@ underscores; or by its path below the space, such as ``[[guide/install]]``, when
 ``[[name:Page]]`` finds it in the space ``name`` of the same project instead. Nothing in a fenced code block
 or an inline code span is a link.
 
+``[[c4:Identifier]]`` names an element of a Structurizr workspace of the project by its identifier in the DSL
+(``parent.child`` under ``!identifiers hierarchical``), ignoring case. It links to the element's row of the
+generated element catalogue.
+
 In every output a link becomes an ordinary link to the page, or its text when the page is not in that output.
 """
 
@@ -29,6 +33,7 @@ CONFIG_NAMES = ("techwright.yml", "techwright.yaml", "py-doc.yml", "py-doc.yaml"
 SKIPPED = {"node_modules", "build", "dist", "site", "out", "__pycache__"}  # folders whose files are not pages
 MARKDOWN = (".md", ".markdown")
 NESTED_DEPTH = 3
+C4 = "c4"  # [[c4:Identifier]] names an element of a Structurizr model, not a page of a space called c4
 
 _LINK = re.compile(r"\[\[(?P<body>[^\[\]\n]+?)\]\]")
 _DIRECTIVE = re.compile(r"^(?P<name>[A-Z][A-Z-]*)(?::.*)?$")
@@ -53,6 +58,11 @@ class Link:
     def text(self) -> str:
         """What the link shows: its own text, else the heading or page as written."""
         return self.label or self.heading or self.page
+
+    @property
+    def element(self) -> str | None:
+        """The identifier of the C4 element a ``[[c4:Identifier]]`` link names, else None."""
+        return self.page if self.space == C4 else None
 
 
 def normalize(name: str) -> str:
@@ -164,6 +174,7 @@ class Resolver:
         self.root = Path(root).resolve()
         self.spaces = _spaces(self.root)  # name: folder
         self._pages: dict[Path, list[Page]] = {}
+        self._elements: dict | None = None
 
     @classmethod
     def for_file(cls, file: Path) -> Resolver:
@@ -205,10 +216,40 @@ class Resolver:
         by_name = [p for p in self.pages(folder) if normalize(p.path.stem) == wanted]
         return by_name or [p for p in self.pages(folder) if normalize(p.title) == wanted]
 
+    def elements(self) -> dict:
+        """The elements of the project's Structurizr workspaces (``.dsl`` files), by identifier in lower case, each
+        as a ``techwright.c4.dsl.Definition``. Read once, without a container."""
+        if self._elements is None:
+            from .c4.dsl import scan
+            from .c4.structurizr import find_workspaces
+
+            self._elements = {}
+            for workspace in find_workspaces(self.root):
+                if workspace.suffix == ".dsl":
+                    for identifier, definition in scan(workspace).identifiers.items():
+                        self._elements.setdefault(identifier.casefold(), definition)
+        return self._elements
+
+    def element(self, link: Link):
+        """Where the element a ``[[c4:…]]`` link names is defined, or None."""
+        return self.elements().get(link.element.casefold()) if link.element else None
+
     def problems(self, text: str, file: Path) -> list[tuple[int, str, str]]:
-        """(line, kind, message) for each link that is broken, ambiguous, or a misspelt directive."""
+        """(line, kind, message) for each link that is broken, ambiguous, or a misspelt directive, and each
+        ``[[c4:…]]`` link to an element no workspace defines (kind ``c4``)."""
         found = []
         for link in links(text):
+            if link.element is not None:
+                if self.element(link) is None:
+                    known = sorted(d.identifier for d in self.elements().values())
+                    close = difflib.get_close_matches(link.element, known, n=1, cutoff=0.6)
+                    hint = (
+                        f": did you mean [[c4:{close[0]}]]?"
+                        if close
+                        else ("" if known else ": the project has no Structurizr workspace (.dsl) that defines it")
+                    )
+                    found.append((link.line, "c4", f"{link.raw}: no element has the identifier '{link.element}'{hint}"))
+                continue
             meant = misspelt_directive(link)
             if meant:
                 found.append((link.line, "directive", f"{link.raw} is a link: did you mean the directive [[{meant}]]?"))

@@ -9,6 +9,7 @@ The kinds are what the page offers for a single file:
 - ``deck``: the slides as one self-contained HTML deck
 - ``poster``: the file as an HTML poster
 - ``preview-document``, ``preview-deck`` and ``preview-poster``: the HTML pages the live preview shows
+- ``preview-c4``: the views of a Structurizr workspace (a ``.dsl`` file, or one a workspace includes), with a picker
 
 A file that is part of a project is built with the project's settings: the variables, conditions and Mermaid
 settings of the document in techwright.yml whose sources list it, or a poster's entry under ``posters:``, as
@@ -29,7 +30,8 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
-KINDS = ("docx", "pptx", "pdf", "html", "deck", "poster", "preview-document", "preview-deck", "preview-poster")
+KINDS = ("docx", "pptx", "pdf", "html", "deck", "poster", "preview-document", "preview-deck", "preview-poster",
+         "preview-c4")  # fmt: skip
 REPLY = "@@techwright-render@@ "  # a worker's answer is the one line that starts with this
 
 logger = logging.getLogger(__name__)
@@ -86,6 +88,13 @@ def render(kind: str, source: Path, output: Path) -> Path:
     from techwright.convert import DeckConverter, DocxConverter, SlidesConverter
 
     output.parent.mkdir(parents=True, exist_ok=True)
+    if kind == "preview-c4":
+        from techwright.c4.preview import build
+
+        def twin(page: Path, html: Path) -> Path:
+            return DocxConverter(runtime=_runtime).convert_twin(page, html)
+
+        return build(source, output, _runtime, twin)
     settings = context(source)
     if kind in ("poster", "preview-poster"):
         from techwright.poster import write_poster

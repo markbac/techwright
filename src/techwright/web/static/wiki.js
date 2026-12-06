@@ -9,6 +9,7 @@ async function followWikiLink(link) {
   const source = state.active;
   if (!source) return;
   const found = await api("GET", "/api/resolve" + q({ source, link }));
+  if (found.element) return openFile(found.pages[0], found.line);  // [[c4:…]]: where the model defines it
   if (found.pages.length === 1) return openFile(found.pages[0], null, found.heading);
   if (found.pages.length > 1) return pickFrom(`[[${link}]] could be any of these`, found.pages.map((path) => ({ path, title: path })));
   const ok = await confirmBox("New page", `There is no page called "${link.split("|")[0]}" yet. Make it?`, "Make it");
@@ -80,6 +81,7 @@ function snippet(text) {
 async function showBacklinks(path) {
   const box = $("#backlinks");
   if (!path) { box.replaceChildren(el("p", { class: "muted" }, "Open a page to see what links to it.")); return; }
+  if (isModel(path)) return showElements(path);  // a model: its elements, and the pages that link to each (c4.js)
   const links = await api("GET", "/api/backlinks" + q({ path }));
   box.replaceChildren(el("div", { class: "history-head" }, el("b", {}, "Links to " + baseName(path))),
     ...(links.length ? links.map((link) => el("button", { class: "hit", onclick: () => openFile(link.path, link.line).catch(fail) },

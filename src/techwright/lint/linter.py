@@ -16,7 +16,7 @@ from techwright.markdown import ParseError, parse
 
 from . import archt, bpmn, rules, structure, vale
 from .config import (
-    RULE_ACRONYM, RULE_BROKEN_LINK, RULE_DIRECTIVE, RULE_DUPLICATE_HEADING, RULE_GLOSSARY, RULE_HEADING_JUMP,
+    RULE_ACRONYM, RULE_BROKEN_LINK, RULE_C4_LINK, RULE_DIRECTIVE, RULE_DUPLICATE_HEADING, RULE_GLOSSARY, RULE_HEADING_JUMP,
     RULE_HEADING_LENGTH, RULE_IMAGE_ALT, RULE_REDUNDANT, RULE_REQUIRED_SECTION, RULE_SENTENCE_LENGTH, RULE_TERMINOLOGY,
     RULE_UNCLOSED_FENCE, RULE_WIKI, LintConfig,
 )  # fmt: skip
@@ -120,7 +120,7 @@ class DocLinter:
             resolver = self._resolvers[file.resolve().parent] = wiki.Resolver.for_file(file)
         issues = []
         for line, kind, message in resolver.problems(text, file):
-            rule = RULE_BROKEN_LINK if kind == "broken" else RULE_WIKI
+            rule = RULE_BROKEN_LINK if kind == "broken" else RULE_C4_LINK if kind == "c4" else RULE_WIKI
             if rule not in self.config.disabled_rules:
                 issues.append(self._graded(LintIssue(file, line, rule, "Link", message)))
         return issues
@@ -230,8 +230,10 @@ class DocLinter:
             if target.is_dir():
                 files += self.find_files(target)
             elif target.is_file():
+                if target.suffix.lower() == ".dsl":
+                    continue  # a Structurizr workspace: its model is checked by an extra check (see lint.cli)
                 if target.suffix.lower() not in MARKDOWN_SUFFIXES:
-                    raise LintTargetError(f"Not a Markdown file (expected .md or .markdown): {target}")
+                    raise LintTargetError(f"Not a Markdown file (expected .md, .markdown or .dsl): {target}")
                 files.append(target)
             else:
                 raise LintTargetError(f"Path not found: {target}")

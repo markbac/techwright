@@ -94,6 +94,11 @@ def install(app: FastAPI, people: People, workspace: Workspace, index: Index, ed
         people.need(request, source)
         found = parse_link(link)
         full = workspace.resolve(source, must_exist=True)
+        if found.element is not None:  # [[c4:…]]: the line of the workspace that defines the element
+            where = resolver_for(source).element(found)
+            if where is None:
+                raise WorkspaceError(f"No workspace of this project defines the element '{found.element}'", 404)
+            return {"pages": [workspace.relative(where.file)], "heading": None, "line": where.line, "element": True}
         pages = resolver_for(source).resolve(found, full)
         return {"pages": [workspace.relative(p.path) for p in pages], "heading": found.heading}
 

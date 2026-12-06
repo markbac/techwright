@@ -281,6 +281,7 @@ A page in another space of the project: [[design:Building blocks]].
 - **Spaces.** A link finds pages in its own space: the folder its `techwright.yml` names under `spaces:`, or a folder with a `techwright.yml` of its own, else the whole project. Name another space before a colon.
 - **Lint** reports a link to no page or no heading (`DOC006`), and a link that more than one page could mean or a misspelt directive (`DOC014`).
 - **Code** is left alone: nothing in a fenced block or in backticks is a link.
+- **Elements of a C4 model.** `[[c4:Identifier]]` links to an element of the project's Structurizr model by its DSL identifier, not to a page: see [Linking to elements](06_c4.md#linking-to-elements).
 
 ## Diagrams
 

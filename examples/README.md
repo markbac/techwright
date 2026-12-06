@@ -93,7 +93,7 @@ techwright site build                                    # site/build/index.html
 | `techwright build guide` | `docs/guide/*.md`, `docs/includes/`, `templates/sensor.docx` (or `sensor_Draft.docx`), `templates/doc.css` | `build/guide-v1.0.docx`, `build/guide.pdf`, `build/guide.html` |
 | `techwright build datasheet` | `docs/datasheet.md`, `templates/datasheet.docx`, `templates/report.tex` | `build/datasheet-1_0.docx`, `build/datasheet.pdf` |
 | `techwright build deck` | `docs/deck/slides.md`, `templates/sensor.pptx` (or `sensor_Draft.pptx`) | `build/deck.pptx`, and the HTML deck `build/deck.html` with its PDF |
-| `techwright build architecture` | `architecture/workspace.json`, `docs/includes/audience.md` | `build/architecture.docx`, `build/architecture.html` (chapters generated from the model) |
+| `techwright build architecture` | `architecture/workspace.json`, `docs/includes/audience.md`, `docs/architecture-overview.md` | `build/architecture.docx`, `build/architecture.html` (chapters generated from the model, with an element catalogue the overview's `[[c4:…]]` links lead to) |
 | `techwright build api-reference` | `docs/includes/apis/library-openapi.yaml`, `library-asyncapi.yaml`, through the `openapi` and `asyncapi` generators | `build/api-reference.docx`, `build/api-reference.html`, `build/api/rest-api.html` (Redoc), `build/api/events-api.html` (AsyncAPI) |
 | `techwright build interfaces` | `docs/interfaces.md`, `docs/includes/apis/`, `templates/sensor.docx` (or `sensor_Draft.docx`), `templates/doc.css` | `build/interfaces.docx`, `build/interfaces.html` |
 | `techwright import` | `word/design_review.docx`, `build/deck.pptx` | Markdown and pictures in `imported/` |
@@ -243,6 +243,7 @@ techwright c4 lock                                  # pins the Structurizr Local
 techwright c4 up architecture/workspace.dsl         # view and arrange the views in your browser; Ctrl+C stops it
 techwright c4 up architecture/workspace.dsl --detach   # or leave it running ...
 techwright c4 down                                  # ... and stop it later
+techwright c4 diff architecture/workspace.dsl --from HEAD~1 --format markdown   # what changed in the model
 ```
 
 `c4 up` opens `http://localhost:8080/workspace/1/diagrams`. Changes to `workspace.dsl` show when the page is reloaded. Layouts arranged in the diagram editor are saved to `workspace.json` beside it, and builds use them. The views here use `autoLayout`, so remove it from a view to arrange that view by hand.

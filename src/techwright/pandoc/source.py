@@ -60,9 +60,15 @@ def link_pages(parts: list[tuple[Path, str]]) -> list[tuple[Path, str]]:
         return parts
     resolver = wiki.Resolver.for_file(parts[0][0])
     ids = heading_ids(parts)
+    joined = "\n".join(text for _, text in parts)
 
     def target(file: Path):
         def to(link: wiki.Link) -> str | None:
+            if link.element is not None:  # [[c4:…]]: the element's row of a catalogue in this document
+                from techwright.c4.generate import anchor
+
+                wanted = anchor(link.element)
+                return "#" + wanted if "{#" + wanted + "}" in joined else None
             pages = resolver.resolve(link, file)
             headings = ids.get(pages[0].path.resolve()) if len(pages) == 1 else None
             if not headings:

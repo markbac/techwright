@@ -322,6 +322,17 @@ def _link_pages(pages: list[Page], root: Path) -> None:
     for page in pages:
 
         def target(link: wiki.Link, page: Page = page) -> str | None:
+            if link.element is not None:  # [[c4:…]]: the element's row of the catalogue page that has it
+                from techwright.c4.generate import anchor
+
+                wanted = anchor(link.element)
+                holder = next((p for p in pages if "{#" + wanted + "}" in p.markdown), None)
+                if holder is None:
+                    return None
+                relative = posixpath.relpath(
+                    holder.source.resolve().as_posix(), page.source.resolve().parent.as_posix()
+                )
+                return relative + "#" + wanted
             found = resolver.resolve(link, page.source)
             if len(found) != 1 or found[0].path.resolve() not in on_site:
                 return None

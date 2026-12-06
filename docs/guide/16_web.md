@@ -108,6 +108,7 @@ The editor is CodeMirror 6, built into the package with techwright's own Markdow
 - **Folding.** The arrows beside the line numbers fold headings, fences, `[[IF:]]` to `[[ENDIF]]`, `[[BLOCK:]]` to `[[ENDBLOCK]]`, `[[LANDSCAPE]]` to `[[PORTRAIT]]`, tables and `:::` divs.
 - **Snippets.** Start typing a snippet's name, such as `note`, `listtable`, `mermaid` or `if`, and choose it from the list. The snippets are the VS Code extension's. Tab moves to the next place to fill in.
 - **Keys.** Ctrl+S saves, Ctrl+F finds and replaces (or **Find** in the editor's bar), Ctrl+Z undoes, Tab indents a selection.
+- **Structurizr DSL.** A `.dsl` file has its own highlighting, folding of `{ … }` blocks and snippets, a diagrams preview, Lint with the model checks at their lines, **Arrange views** in Structurizr Local, and **Model changes** in its history. See [In techwright web](06_c4.md#in-techwright-web).
 
 ## Live editing
 
@@ -128,7 +129,7 @@ Pages link to each other with `[[Page name]]`, as [Links between pages](03_writi
 - **Follow a link**: Ctrl+click it (Cmd+click on a Mac). A link to a page that is not there yet offers to make it, in the link's space, with the link's name as its title.
 - **Go to a page**: Ctrl+K (or 🔎 above the projects) lists every page you can see; type part of its title or path, and Enter opens it.
 - **Search**: the **Search** tab finds every word you type, in the sections of every page you can see. A hit names the section, such as `Install > Windows`, and opens the page at it.
-- **Links**: the **Links** tab lists the pages that link to the open one.
+- **Links**: the **Links** tab lists the pages that link to the open one. For a `.dsl`, it lists the elements the file defines, each with the pages that link to it with `[[c4:Identifier]]`; Ctrl+click on such a link opens the definition ([Linking to elements](06_c4.md#linking-to-elements)).
 - **Rename a page** from its menu: the links to it that would no longer find it are changed to its new name, keeping their heading and text.
 - **Blueprints**: in a space with a [blueprint](17_blueprints.md), **New page of type…** in a menu makes a page from one of its templates. **Archive** moves a page or folder to its archive, and changes the links that would no longer find it. **Use a blueprint…** on a folder without one gives it a shipped blueprint, such as PARA for your personal space.
 - **Tasks**: a line `- [ ] something` is a task, and `due:2027-01-31` in it a date. The **Tasks** tab lists the open tasks of the project of the open file, soonest first, with those overdue in red.
