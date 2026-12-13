@@ -18,6 +18,7 @@ from ..blueprint import Blueprint, BlueprintError, render, shipped, space_of
 from ..blueprint import load as load_blueprint
 from ..config import CONFIG_NAMES
 from ..hub.index import Index
+from ..hub.changes import SEP
 from ..hub.spaces import PERSONAL
 from .people import People
 from .workspace import Workspace, WorkspaceError
@@ -53,6 +54,15 @@ class ArchiveBody(BaseModel):
 class UseBlueprintBody(BaseModel):
     path: str  # a folder: the space
     blueprint: str
+
+
+def _date(value) -> datetime.date | None:
+    if isinstance(value, datetime.date):
+        return value
+    try:
+        return datetime.date.fromisoformat(str(value)[:10]) if value else None
+    except ValueError:
+        return None
 
 
 def install(app: FastAPI, people: People, workspace: Workspace, index: Index, edited) -> None:
@@ -277,6 +287,45 @@ def install(app: FastAPI, people: People, workspace: Workspace, index: Index, ed
         for path in written:
             index.update(path)
         return {"written": [workspace.relative(p) for p in written]}
+
+    @app.get("/api/overview")
+    def overview(request: Request, project: str = Query(...)):
+        """A project's home page: its spaces with their blueprints and pages by status, the pages whose review is
+        due, and the open tasks due within a week."""
+        people.need(request, project)
+        base = project.split(SEP, 1)[0]
+        today = datetime.date.today()
+        user = request.state.user
+        spaces = []
+        for space in people.spaces.of_project(base):
+            if people.spaces.role(user, space) is None:
+                continue
+            folder = project + space.folder[len(base) :] if space.folder.startswith(base) else space.folder
+            full = workspace.resolve(folder)
+            if not full.is_dir():
+                continue
+            try:
+                found = space_of(full, workspace.project_of(folder))
+            except BlueprintError:
+                found = None
+            used = found[1] if found and found[0] == full.resolve() else None
+            pages = [p for p in index.pages(folder + "/") if readable(request, p["path"])]
+            statuses: dict[str, int] = {}
+            for page in pages:
+                key = page.get("status", "none").lower()
+                statuses[key] = statuses.get(key, 0) + 1
+            spaces.append({"id": space.id, "folder": folder, "role": people.spaces.role(user, space),
+                           "blueprint": {"name": used.name, "title": used.title} if used else None,
+                           "pages": len(pages), "statuses": statuses})  # fmt: skip
+        overdue = []
+        for page in index.pages(project + "/"):
+            due = _date(page.get("review_due"))
+            if due and due < today and readable(request, page["path"]):
+                overdue.append({"path": page["path"], "title": page["title"], "due": due.isoformat()})
+        soon = today + datetime.timedelta(days=7)
+        tasks = [t for t in index.tasks(project + "/", False) if _date(t.get("due")) and _date(t.get("due")) <= soon
+                 and readable(request, t["path"])]  # fmt: skip
+        return {"project": project, "spaces": spaces, "overdue": overdue[:20], "tasks": tasks[:20]}
 
     @app.get("/api/tasks")
     def tasks(request: Request, project: str = Query(""), done: bool = Query(False)):

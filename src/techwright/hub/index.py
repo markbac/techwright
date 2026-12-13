@@ -158,8 +158,21 @@ class Index:
         return [dict(row) for row in rows]
 
     def pages(self, prefix: str = "") -> list[dict]:
-        rows = self._run("SELECT path, title, tags FROM pages WHERE path LIKE ? ORDER BY path", prefix + "%")
-        return [dict(row) for row in rows]
+        """Each page's path, title and tags, with the status, version and number of its front matter when it
+        has them, for the chips of the file tree."""
+        rows = self._run("SELECT path, title, tags, front FROM pages WHERE path LIKE ? ORDER BY path", prefix + "%")
+        found = []
+        for row in rows:
+            page = {"path": row["path"], "title": row["title"], "tags": row["tags"]}
+            try:
+                front = json.loads(row["front"] or "{}")
+            except ValueError:
+                front = {}
+            for key in ("status", "version", "number", "review_due"):
+                if isinstance(front.get(key), (str, int, float)) and str(front[key]).strip():
+                    page[key] = str(front[key]).strip()
+            found.append(page)
+        return found
 
     def backlinks(self, path: Path, resolver: wiki.Resolver) -> list[dict]:
         """The links to a page, from any page: by its file name, title or path, as the resolver finds them."""
