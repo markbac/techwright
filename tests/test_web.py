@@ -495,3 +495,31 @@ def test_a_project_is_exported_as_one_pdf(client, root):
     assert job["title"] == "demo as one PDF"
     assert command[command.index("--combine") + 1] == str(root / "demo" / "out" / "demo.pdf")
     assert "-f" not in command
+
+
+def test_a_preview_writes_the_generated_pages_its_page_includes(tmp_path, monkeypatch):
+    # An arc42 chapter includes generated/context.md, which is not in Git: the preview must still build.
+    from techwright.convert import DocxConverter
+    from techwright.web.render import render
+
+    (tmp_path / "techwright.yml").write_text(
+        "content:\n  generators:\n    - {type: glossary, output: arch/generated/terms.md, source: arch/terms.yml}\n",
+        encoding="utf-8",
+    )
+    (tmp_path / "arch").mkdir()
+    (tmp_path / "arch" / "terms.yml").write_text("Pump: It moves water.\n", encoding="utf-8")
+    page = tmp_path / "arch" / "12-glossary.md"
+    page.write_text("# 12 Glossary\n\n[[INCLUDE: generated/terms.md]]\n", encoding="utf-8")
+    seen = []
+
+    def twin(self, source, output):
+        seen.append((source.parent / "generated" / "terms.md").read_text(encoding="utf-8"))
+        output.write_text("<html></html>", encoding="utf-8")
+        return output
+
+    monkeypatch.setattr(DocxConverter, "convert_twin", twin)
+    render("preview-document", page, tmp_path / "out" / "page.html")
+    assert "It moves water." in seen[0]
+    (tmp_path / "arch" / "generated" / "terms.md").write_text("By hand.\n", encoding="utf-8")
+    render("preview-document", page, tmp_path / "out" / "page.html")
+    assert seen[1] == "By hand.\n"  # a page that is there is left alone: techwright generate refreshes it

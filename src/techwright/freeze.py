@@ -86,21 +86,12 @@ def render_with_techwright(kind: str, source: Path, output: Path) -> None:
 
 
 def _generate_for(source: Path) -> None:
-    """Write the generated pages ``source`` includes, at any depth, which are not in Git: an arc42 chapter
-    includes generated/context.md, which its project's generators write from the C4 model of the tag."""
-    from .config import ConfigError, find_config, load_config
-    from .directives import included
-    from .generators import GeneratorError, run_generators
+    """Write the generated pages ``source`` includes, which a tree checked out at a tag does not have."""
+    from .config import ConfigError
+    from .generators import GeneratorError, generate_included
 
-    found = find_config(source.parent)
-    if found is None:
-        return
     try:
-        config = load_config(found)
-        wanted = included([source])
-        names = [spec.name for spec in config.generators if spec.output.resolve() in wanted]
-        if names:
-            run_generators(config, names)
+        generate_included(source)
     except (ConfigError, GeneratorError) as exc:
         raise FreezeError(f"{source.name}: the pages it includes could not be generated: {exc}") from None
 

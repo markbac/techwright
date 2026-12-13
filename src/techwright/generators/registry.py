@@ -87,6 +87,23 @@ def for_documents(project: ProjectConfig, documents: list[str]) -> list[str]:
     return [spec.name for spec in project.generators if spec.output.resolve() in sources]
 
 
+def generate_included(source: Path, runtime: Callable | None = None) -> list[Path]:
+    """Write the generated pages that ``source`` includes, at any depth, and that are not there yet, so the page
+    builds on its own: an arc42 chapter includes generated/context.md, which is not in Git. Its project is the
+    nearest techwright.yml. A page that is there already is left as it is (``techwright generate`` refreshes it).
+    Returns the files written."""
+    from techwright.config import find_config, load_config
+    from techwright.directives import included
+
+    found = find_config(Path(source).parent)
+    if found is None:
+        return []
+    project = load_config(found)
+    wanted = included([source])
+    names = [s.name for s in project.generators if s.output.resolve() in wanted and not s.output.exists()]
+    return run_generators(project, names, runtime=runtime) if names else []
+
+
 def run_generators(
     project: ProjectConfig, names: list[str] | None = None, runtime: Callable | None = None
 ) -> list[Path]:
