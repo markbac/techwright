@@ -37,7 +37,7 @@ from ..hub.spaces import Spaces
 from ..hub.store import Store
 from . import samples
 from .jobs import Job, JobManager, techwright_command
-from . import c4, control, guide, library, versions, wikis
+from . import c4, control, guide, library, linting, versions, wikis
 from .people import People, git_identity, hub_file, install
 from .preview import KINDS as PREVIEW_KINDS
 from .preview import PreviewManager
@@ -57,9 +57,12 @@ CONVERT = {  # what one file converts to: the kind, the suffix, and how the page
 }
 BUILD_FORMATS = ("docx", "html", "pdf", "pptx", "poster")
 # Added to a preview page: keep the place on the page when it is built again. The page is sandboxed, so it
-# tells the explorer where it is by message, and is told where to go back to by the address's #y=.
-SCROLL = """<script>(function(){var m=/[#&]y=(\\d+)/.exec(location.hash);
-if(m){var y=+m[1];var go=function(){window.scrollTo(0,y);};go();addEventListener('load',go);setTimeout(go,300);}
+# tells the explorer where it is by message, and is told where to go back to by the address's #y=, or to a
+# heading by its id with #a=, as when a link to one was followed.
+SCROLL = """<script>(function(){var m=/[#&]y=(\\d+)/.exec(location.hash),h=/[#&]a=([^&]+)/.exec(location.hash);
+if(h){var to=function(){var e=document.getElementById(decodeURIComponent(h[1]));if(e)e.scrollIntoView();};
+addEventListener('load',to);setTimeout(to,300);}
+else if(m){var y=+m[1];var go=function(){window.scrollTo(0,y);};go();addEventListener('load',go);setTimeout(go,300);}
 addEventListener('load',function(){parent.postMessage({techwrightLoaded:document.title},'*');});
 var t;addEventListener('scroll',function(){clearTimeout(t);t=setTimeout(function(){
 parent.postMessage({techwrightScroll:Math.round(window.scrollY)},'*');},100);});})();</script>"""
@@ -281,6 +284,7 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
     library.install(app, people, workspace)
     wikis.install(app, people, workspace, wiki_index, edited)
     guide.install(app)
+    linting.install(app, people, workspace)
     arranger = c4.install(app, people, workspace, wiki_index, layout_saved, settings.arranger)
     app.state.arranger = arranger
     need = people.need

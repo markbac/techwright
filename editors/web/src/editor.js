@@ -1,9 +1,9 @@
 // The editor of techwright web: CodeMirror 6 with techwright's Markdown. The page (app.js) uses it through
 // window.TechwrightEditor.create(), which keeps one editing state per open file and shows one at a time.
 
-import { Annotation, EditorState, StateEffect, StateField } from "@codemirror/state";
+import { Annotation, EditorState, RangeSet, StateEffect, StateField } from "@codemirror/state";
 import {
-  Decoration, EditorView, ViewPlugin, crosshairCursor, drawSelection, dropCursor, highlightActiveLine,
+  Decoration, EditorView, GutterMarker, ViewPlugin, crosshairCursor, gutter, drawSelection, dropCursor, highlightActiveLine,
   highlightActiveLineGutter, highlightSpecialChars, hoverTooltip, keymap, lineNumbers, rectangularSelection,
 } from "@codemirror/view";
 import { defaultKeymap, history, historyKeymap, indentLess, indentMore } from "@codemirror/commands";
@@ -15,6 +15,7 @@ import { foldingRanges } from "../../vscode/src/folding.js";
 import { languageFor } from "./languages.js";
 import { directiveAt, scan, tooltip, wikiLinkAt } from "./marks.js";
 import { snippetSource } from "./snippets.js";
+import { format } from "./format.js";
 import * as Y from "yjs";
 import { WebsocketProvider } from "y-websocket";
 import { yCollab, yUndoManagerKeymap } from "y-codemirror.next";
@@ -112,6 +113,61 @@ const flashed = StateField.define({
   provide: (field) => EditorView.decorations.from(field),
 });
 
+// --- the issues lint found as you typed: a dot in the gutter, the words underlined, the message on hover ----------
+
+const setIssues = StateEffect.define();
+const RANK = { error: 0, warning: 1, info: 2 };
+
+class IssueDot extends GutterMarker {
+  constructor(severity, text) { super(); this.severity = severity; this.text = text; }
+  eq(other) { return other.severity === this.severity && other.text === this.text; }
+  toDOM() {
+    const dot = document.createElement("span");
+    dot.className = "cm-issue-dot cm-issue-" + this.severity;
+    dot.title = this.text;
+    return dot;
+  }
+}
+
+function issueSet(state, list) {
+  const marks = [], dots = [], byLine = new Map();
+  for (const issue of list) {
+    if (!(issue.line >= 1 && issue.line <= state.doc.lines)) continue;
+    (byLine.get(issue.line) || byLine.set(issue.line, []).get(issue.line)).push(issue);
+  }
+  for (const [number, found] of [...byLine.entries()].sort((a, b) => a[0] - b[0])) {
+    const line = state.doc.line(number);
+    found.sort((a, b) => RANK[a.severity] - RANK[b.severity]);
+    const text = found.map((i) => `${i.message}${i.suggestion ? " → " + i.suggestion : ""} (${i.rule})`).join("\n");
+    dots.push(new IssueDot(found[0].severity, text).range(line.from));
+    const start = line.text.search(/\S/);
+    if (start < 0) continue;
+    for (const issue of found) {  // a column: the word there; else the line's words
+      let from = line.from + start, to = line.to;
+      if (issue.column) {
+        const at = Math.min(issue.column - 1, line.length);
+        const word = /^[\w'-]+/.exec(line.text.slice(at));
+        from = line.from + at; to = from + (word ? word[0].length : 1);
+      }
+      if (to > from) marks.push(Decoration.mark({ class: "cm-issue cm-issue-" + issue.severity, attributes: { title: text } }).range(from, Math.min(to, line.to)));
+    }
+  }
+  marks.sort((a, b) => a.from - b.from || a.value.startSide - b.value.startSide);
+  return { marks: Decoration.set(marks, true), dots: RangeSet.of(dots, true) };
+}
+
+const issues = StateField.define({
+  create: () => ({ marks: Decoration.none, dots: RangeSet.empty }),
+  update(value, tr) {
+    for (const effect of tr.effects) if (effect.is(setIssues)) return issueSet(tr.state, effect.value);
+    return tr.docChanged ? { marks: value.marks.map(tr.changes), dots: value.dots.map(tr.changes) } : value;
+  },
+  provide: (field) => [
+    EditorView.decorations.from(field, (value) => value.marks),
+    gutter({ class: "cm-issue-gutter", markers: (view) => view.state.field(field).dots }),
+  ],
+});
+
 // Tab indents a selection, else puts two spaces
 function tab(view) {
   if (view.state.selection.ranges.some((r) => !r.empty)) return indentMore(view);
@@ -129,10 +185,15 @@ function extensions(path, handlers, live = null) {
     rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(),
     syntaxHighlighting(classHighlighter), syntaxHighlighting(moreClasses), EditorView.lineWrapping, indentUnit.of("  "), EditorState.tabSize.of(4),
     flashed, languageFor(path),
-    markdown ? [techwrightMarks, directiveHover, followLinks(handlers), techwrightFolding, autocompletion({ override: [snippetSource] })] : autocompletion(),
+    markdown ? [issues, techwrightMarks, directiveHover, followLinks(handlers), techwrightFolding, autocompletion({ override: [snippetSource] })] : autocompletion(),
     keymap.of([
       { key: "Mod-s", preventDefault: true, run: () => { handlers.onSave(); return true; } },
       { key: "Tab", run: tab, shift: indentLess },
+      ...(markdown ? [
+        { key: "Mod-b", preventDefault: true, run: (view) => formatIn(view, "bold") },
+        { key: "Mod-i", preventDefault: true, run: (view) => formatIn(view, "italic") },
+        { key: "Mod-Shift-k", preventDefault: true, run: (view) => formatIn(view, "link") },
+      ] : []),
       ...completionKeymap, ...searchKeymap, ...foldKeymap, ...(live ? yUndoManagerKeymap : historyKeymap), ...defaultKeymap,
     ]),
     // Files pasted or dropped: the page keeps them beside the file and puts in a link
@@ -143,11 +204,23 @@ function extensions(path, handlers, live = null) {
         return files(event.dataTransfer, at, handlers, event);
       },
     }),
+    // Any change, a live document's too, with what the page does with it, such as lint as you type
+    EditorView.updateListener.of((update) => { if (update.docChanged && handlers.onEdit) handlers.onEdit(); }),
     // A live document is saved by the server: it has no unsaved state
     live ? [] : EditorView.updateListener.of((update) => {
       if (update.docChanged && !update.transactions.some((tr) => tr.annotation(reload))) handlers.onChange();
     }),
   ];
+}
+
+/** One of the writing toolbar's changes (format.js) to the selection. */
+function formatIn(view, kind) {
+  const { from, to } = view.state.selection.main;
+  const change = format(view.state.doc.toString(), from, to, kind);
+  view.dispatch({ changes: { from: change.from, to: change.to, insert: change.insert },
+    selection: { anchor: change.anchor, head: change.head }, scrollIntoView: true, userEvent: "input" });
+  view.focus();
+  return true;
 }
 
 function files(transfer, at, handlers, event) {
@@ -217,6 +290,11 @@ function create(host, handlers) {
       view.setState(doc.state);
     },
     getValue: () => view.state.doc.toString(),
+    /** A writing toolbar change to the selection: bold, italic, code, strike, link, image, heading, bullet, numbered,
+     * task, quote, codeblock, table or rule. */
+    format: (kind) => formatIn(view, kind),
+    /** Show lint's issues in the shown file: [{line, column, severity, message, suggestion, rule}]. */
+    setIssues(list) { if (view.state.field(issues, false)) view.dispatch({ effects: setIssues.of(list || []) }); },
     getWrapperElement: () => view.dom,
     refresh: () => view.requestMeasure(),
     focus: () => view.focus(),

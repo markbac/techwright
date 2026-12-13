@@ -137,6 +137,7 @@ def test_save_with_message_history_and_a_pasted_image(browser, served):
     page.fill("#modal-body input", "First draft")
     page.click("#modal-ok")
     page.wait_for_selector("text=Saved: First draft")
+    page.click("#more-button")  # History is in the editor's ⋯ menu
     page.click("#history-file")
     assert page.wait_for_selector("#history .version b").inner_text() == "First draft"
 
@@ -192,12 +193,12 @@ def test_a_wiki_link_opens_its_page_and_the_picker_finds_pages(browser, served):
     page.click("#tree >> text=demo")
     page.click("#tree >> text=home.md")
     page.click(".cm-techwright-wikilink", modifiers=["Control"])
-    page.wait_for_selector("#file-path:text('demo/install.md')")
+    page.wait_for_selector("#file-path:text('demo/install.md')", state="attached")  # the header shows it
     page.keyboard.press("Control+k")
     page.keyboard.type("home")  # straight away: the picker has the focus as soon as it opens
     page.wait_for_selector(".picker-item.chosen:has-text('demo/home.md')")
     page.keyboard.press("Enter")
-    page.wait_for_selector("#file-path:text('demo/home.md')")
+    page.wait_for_selector("#file-path:text('demo/home.md')", state="attached")  # the header shows it
     assert errors == []
     page.close()
 
@@ -214,7 +215,9 @@ def test_a_new_page_of_a_type_from_the_spaces_blueprint(browser, served):
     page.select_option("#modal-body select", "how-to")
     page.fill("#modal-body input", "Change the filter")
     page.click("#modal-ok")
-    page.wait_for_selector("#file-path:text('demo/how-to/change-the-filter.md')")
+    page.wait_for_selector(
+        "#file-path:text('demo/how-to/change-the-filter.md')", state="attached"
+    )  # the header shows it
     page.wait_for_function("() => document.querySelector('.cm-content').innerText.includes('## Before you start')")
     assert errors == []
     page.close()

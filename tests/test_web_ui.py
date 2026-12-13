@@ -135,6 +135,9 @@ def test_the_page_has_the_redesigns_parts():
         "ui.js",
         'id="reading-toggle"',
         'id="reading-back"',
+        'id="write-bar"',
+        'data-view="find"',
+        'id="more-button"',
     ):
         assert part in page
     assert "--accent: #4f46e5" in (static / "app.css").read_text(encoding="utf-8")  # indigo
@@ -161,6 +164,7 @@ def test_a_preview_sends_its_links_and_pictures_to_the_page(root, monkeypatch):
     from techwright.web import app as web_app
 
     assert "techwrightLink" in web_app.LINKS and "techwrightZoom" in web_app.ZOOM
+    assert "[#&]a=" in web_app.SCROLL  # a link to a heading opens the page there
     output = root / "built.html"
     output.write_text("<html><body><p><a href='other.md'>Other</a></p></body></html>", encoding="utf-8")
 
@@ -175,3 +179,18 @@ def test_a_preview_sends_its_links_and_pictures_to_the_page(root, monkeypatch):
             page = client.get("/preview/any").text
             assert ("techwrightZoom" in page) is zoom, kind
             assert ("techwrightLink" in page) is (kind != "c4"), kind
+
+
+def test_a_page_is_linted_as_it_is_typed(root):
+    # The text in the editor, which may not be saved yet, is checked with techwright's own rules
+    with server(root) as client:
+        text = "# Guide\n\nWe do this in order to help.\n\n### Too deep\n\nSee [[no such page]].\n"
+        found = client.post("/api/lint/text", json={"path": "demo/guide.md", "text": text})
+        assert found.status_code == 200, found.text
+        issues = {(i["line"], i["rule"]) for i in found.json()["issues"]}
+        assert {(3, "DOC002"), (5, "DOC005"), (7, "DOC006")} <= issues
+        assert (root / "demo" / "guide.md").read_text(encoding="utf-8").startswith("---")  # the file is not touched
+        clean = client.post("/api/lint/text", json={"path": "demo/guide.md", "text": "# Guide\n\nShort and plain.\n"})
+        assert clean.json()["issues"] == []
+        assert client.post("/api/lint/text", json={"path": "demo/notes.txt", "text": "x"}).status_code == 400
+        assert client.post("/api/lint/text", json={"path": "../outside.md", "text": "x"}).status_code == 400

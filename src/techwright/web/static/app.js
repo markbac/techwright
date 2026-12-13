@@ -219,6 +219,8 @@ const ICONS = {
   howto: "M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3",
   reference: "M3 1.5h8.5l1.5 1.5v11.5H3zM5.5 5h5M5.5 7.5h5M5.5 10h5",
   explanation: "M8 1.5a4.5 4.5 0 0 0-2.5 8.2V11.5h5V9.7A4.5 4.5 0 0 0 8 1.5zM6 14h4",
+  read: "M8 4c-1.5-1.2-3.5-1.5-6-1.5v10c2.5 0 4.5.3 6 1.5 1.5-1.2 3.5-1.5 6-1.5v-10c-2.5 0-4.5.3-6 1.5zM8 4v10",
+  search: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.3 10.3 14 14",
 };
 function svgIcon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -594,6 +596,7 @@ const host = $("#editor-host");
 
 function makeEditor() {
   editor = TechwrightEditor.create(host, { onChange: edited, onSave: () => saveActive(),
+    onEdit: () => { if (typeof typed === "function") typed(); },  // ui.js: lint as you type
     onWikiLink: (link) => followWikiLink(link).catch(fail),
     onFiles: (files, at) => attachFiles(files, at).catch(fail) });
   editor.getWrapperElement().hidden = true;
@@ -631,7 +634,8 @@ async function openFile(path, line = null, heading = null) {
   store.set("active", path);
   renderTabs();
   showActive();
-  showView("edit");
+  // On a phone: a page opens to read when reading, else to write
+  showView(store.get("reading", false) && $("#layout").classList.contains("reading") ? "side" : "edit");
   if (line && doc.kind === "text") jumpTo(line);
   else if (heading && doc.kind === "text") {
     const at = doc.editorDoc.getValue().split("\n").findIndex((l) => /^#{1,6}\s/.test(l) && l.replace(/^#+\s*/, "").trim().toLowerCase() === heading.toLowerCase());
@@ -688,7 +692,8 @@ function showActive() {
     );
   }
   updateSaveState();
-  const kind = markdown ? store.get("preview:" + doc.path, store.get("preview-default", "")) || (reading ? "document" : "")
+  // A Markdown page previews as a document until you choose otherwise; "No preview" once chosen is kept
+  const kind = markdown ? store.get("preview:" + doc.path, store.get("preview-default", "document")) || (reading ? "document" : "")
     : model ? store.get("preview:" + doc.path, "c4") : "";
   $("#preview-kind").value = kind;
   if (kind) startPreview(doc.path, kind); else stopPreview();
@@ -798,18 +803,26 @@ function appDark() {
 // does not always load the new one.
 function showFrame(url, id) {
   let frame = $("#preview-frame");
+  const build = url.split("#")[0];
+  // The same build already showing, or loading: setting it again with only the part after # changed would stop
+  // the load and leave the frame blank, as when a page is opened and then read at once
+  if (frame.dataset.preview === id && frame.dataset.build === build) return;
   if (frame.dataset.preview !== id) {
     const fresh = el("iframe", { id: "preview-frame", title: "Preview", "data-preview": id });
     frame.replaceWith(fresh);
     frame = fresh;
   }
+  frame.dataset.build = build;
   frame.src = url;
 }
 
 // The address of the preview page: the build, where to scroll to, and light or dark
 function previewUrl() {
   const view = preview.view ? "&view=" + encodeURIComponent(preview.view) : "";  // the view a model's preview shows
-  return `/preview/${preview.id}?v=${preview.version}#y=${preview.scroll}&t=${previewDark() ? "dark" : "light"}${view}`;
+  // A link to a heading was followed: the page opens there, once
+  const heading = preview.heading && preview.heading.path === preview.path ? "&a=" + encodeURIComponent(preview.heading.id) : "";
+  preview.heading = null;
+  return `/preview/${preview.id}?v=${preview.version}#y=${preview.scroll}&t=${previewDark() ? "dark" : "light"}${view}${heading}`;
 }
 function previewDark() {
   if (pageMode !== "auto") return pageMode === "dark";
@@ -856,6 +869,7 @@ function stopPreview(clear = true) {
   preview.id = null; preview.path = null;
   if (clear) {
     $("#preview-frame").src = "about:blank";
+    delete $("#preview-frame").dataset.build;
     $("#preview-error").hidden = true;
     $("#preview-state").textContent = "Choose a preview for a Markdown file or a Structurizr workspace.";
   }
@@ -916,8 +930,10 @@ function buildConvertMenu() {
   const menu = $("#convert-menu");
   menu.replaceChildren(...Object.entries(info.convert).map(([kind, label]) => el("button", { onclick: () => { hideMenus(); convert(state.active, kind); } }, label)));
 }
-$("#convert-button").addEventListener("click", () => { $("#convert-menu").hidden = !$("#convert-menu").hidden; });
+$("#convert-button").addEventListener("click", () => { const menu = $("#convert-menu"); const open = menu.hidden; hideMenus(); menu.hidden = !open; });
 $("#lint-file").addEventListener("click", () => state.active && lint(state.active));
+$("#more-button").addEventListener("click", () => { const menu = $("#more-menu"); const open = menu.hidden; hideMenus(); menu.hidden = !open; });
+$("#more-menu").addEventListener("click", (e) => { if (e.target.closest("button")) hideMenus(); });
 
 async function saveAll(project) {
   for (const doc of state.docs.values()) if (doc.dirty && (!project || projectOf(doc.path) === project)) await saveDoc(doc);
@@ -1088,11 +1104,16 @@ $("#jobs-badge").addEventListener("click", () => { showSide("jobs"); showView("s
 
 // On a phone one pane shows at a time, chosen in the bar at the bottom
 function showView(name) {
+  if (name === "find") return findAnything();  // ui.js: a page or a command, over whichever pane shows
   $("#layout").dataset.view = name;
   document.querySelectorAll("#phone-nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   if (name === "edit") editor.refresh();
 }
-document.querySelectorAll("#phone-nav button").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+const PHONE_ICONS = { files: "folder", edit: "page", side: "read", find: "search" };
+document.querySelectorAll("#phone-nav button").forEach((b) => {
+  b.prepend(svgIcon(PHONE_ICONS[b.dataset.view]));
+  b.addEventListener("click", () => showView(b.dataset.view));
+});
 $("#find").addEventListener("click", () => editor.find());
 
 function splitters() {
@@ -1147,8 +1168,8 @@ $("#refresh").addEventListener("click", () => loadProjects().catch(fail));
     buildConvertMenu();
     applyPreviewTheme();
     await loadProjects();
+    const active = store.get("active", null);  // read first: opening each tab again makes it the active one
     for (const path of store.get("tabs", [])) { try { await openFile(path); } catch { /* gone */ } }
-    const active = store.get("active", null);
     if (active && state.docs.has(active)) await openFile(active);
     if (!state.active) showActive();  // the first run, or the last project's home page
   } catch (error) { fail(error); }
