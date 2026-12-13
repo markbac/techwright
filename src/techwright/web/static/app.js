@@ -692,7 +692,8 @@ function showActive() {
     );
   }
   updateSaveState();
-  const kind = markdown ? store.get("preview:" + doc.path, store.get("preview-default", "")) || (reading ? "document" : "")
+  // A Markdown page previews as a document until you choose otherwise; "No preview" once chosen is kept
+  const kind = markdown ? store.get("preview:" + doc.path, store.get("preview-default", "document")) || (reading ? "document" : "")
     : model ? store.get("preview:" + doc.path, "c4") : "";
   $("#preview-kind").value = kind;
   if (kind) startPreview(doc.path, kind); else stopPreview();
@@ -802,18 +803,26 @@ function appDark() {
 // does not always load the new one.
 function showFrame(url, id) {
   let frame = $("#preview-frame");
+  const build = url.split("#")[0];
+  // The same build already showing, or loading: setting it again with only the part after # changed would stop
+  // the load and leave the frame blank, as when a page is opened and then read at once
+  if (frame.dataset.preview === id && frame.dataset.build === build) return;
   if (frame.dataset.preview !== id) {
     const fresh = el("iframe", { id: "preview-frame", title: "Preview", "data-preview": id });
     frame.replaceWith(fresh);
     frame = fresh;
   }
+  frame.dataset.build = build;
   frame.src = url;
 }
 
 // The address of the preview page: the build, where to scroll to, and light or dark
 function previewUrl() {
   const view = preview.view ? "&view=" + encodeURIComponent(preview.view) : "";  // the view a model's preview shows
-  return `/preview/${preview.id}?v=${preview.version}#y=${preview.scroll}&t=${previewDark() ? "dark" : "light"}${view}`;
+  // A link to a heading was followed: the page opens there, once
+  const heading = preview.heading && preview.heading.path === preview.path ? "&a=" + encodeURIComponent(preview.heading.id) : "";
+  preview.heading = null;
+  return `/preview/${preview.id}?v=${preview.version}#y=${preview.scroll}&t=${previewDark() ? "dark" : "light"}${view}${heading}`;
 }
 function previewDark() {
   if (pageMode !== "auto") return pageMode === "dark";
@@ -860,6 +869,7 @@ function stopPreview(clear = true) {
   preview.id = null; preview.path = null;
   if (clear) {
     $("#preview-frame").src = "about:blank";
+    delete $("#preview-frame").dataset.build;
     $("#preview-error").hidden = true;
     $("#preview-state").textContent = "Choose a preview for a Markdown file or a Structurizr workspace.";
   }
@@ -920,8 +930,10 @@ function buildConvertMenu() {
   const menu = $("#convert-menu");
   menu.replaceChildren(...Object.entries(info.convert).map(([kind, label]) => el("button", { onclick: () => { hideMenus(); convert(state.active, kind); } }, label)));
 }
-$("#convert-button").addEventListener("click", () => { $("#convert-menu").hidden = !$("#convert-menu").hidden; });
+$("#convert-button").addEventListener("click", () => { const menu = $("#convert-menu"); const open = menu.hidden; hideMenus(); menu.hidden = !open; });
 $("#lint-file").addEventListener("click", () => state.active && lint(state.active));
+$("#more-button").addEventListener("click", () => { const menu = $("#more-menu"); const open = menu.hidden; hideMenus(); menu.hidden = !open; });
+$("#more-menu").addEventListener("click", (e) => { if (e.target.closest("button")) hideMenus(); });
 
 async function saveAll(project) {
   for (const doc of state.docs.values()) if (doc.dirty && (!project || projectOf(doc.path) === project)) await saveDoc(doc);
@@ -1156,8 +1168,8 @@ $("#refresh").addEventListener("click", () => loadProjects().catch(fail));
     buildConvertMenu();
     applyPreviewTheme();
     await loadProjects();
+    const active = store.get("active", null);  // read first: opening each tab again makes it the active one
     for (const path of store.get("tabs", [])) { try { await openFile(path); } catch { /* gone */ } }
-    const active = store.get("active", null);
     if (active && state.docs.has(active)) await openFile(active);
     if (!state.active) showActive();  // the first run, or the last project's home page
   } catch (error) { fail(error); }

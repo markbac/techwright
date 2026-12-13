@@ -46,11 +46,11 @@
   <section class="editor-pane">
     <div class="tabs" id="tabs"></div>
     <div class="editor-bar" id="editor-bar" hidden>
-      <span class="path" id="file-path"></span>
-      <span class="save-state" id="save-state"></span>
+      <span class="path" id="file-path" hidden></span>
+      <div class="write-bar" id="write-bar" role="toolbar" aria-label="Writing" hidden></div>
       <div class="spacer"></div>
-      <label class="check"><input type="checkbox" id="autosave" checked> Autosave</label>
-      <select id="preview-kind" title="Live preview">
+      <span class="save-state" id="save-state"></span>
+      <select id="preview-kind" title="Live preview" aria-label="Live preview">
         <option value="">No preview</option>
         <option value="document">Preview: document</option>
         <option value="deck">Preview: slides</option>
@@ -58,15 +58,20 @@
         <option value="c4">Preview: diagrams</option>
       </select>
       <div class="menu-wrap">
-        <button id="convert-button">Convert ▾</button>
-        <div class="menu" id="convert-menu" hidden></div>
+        <button id="convert-button" aria-haspopup="menu">Convert ▾</button>
+        <div class="menu" id="convert-menu" role="menu" hidden></div>
       </div>
-      <button id="lint-file">Lint</button>
-      <button id="arrange-file" hidden title="Arrange this workspace's views in Structurizr Local, in a new tab. The layouts are saved to workspace.json">Arrange</button>
-      <button id="find" title="Find and replace in this file (Ctrl+F)">Find</button>
-      <button id="history-file" title="This file's versions: what changed, and putting one back">History</button>
+      <div class="menu-wrap">
+        <button id="more-button" class="more-button" aria-haspopup="menu" title="More for this file: lint, find, history" aria-label="More for this file">⋯</button>
+        <div class="menu" id="more-menu" role="menu" hidden>
+          <button id="lint-file" role="menuitem" title="Lint with every rule, Vale's too, in the Check group">Lint</button>
+          <button id="find" role="menuitem" title="Find and replace in this file">Find and replace <kbd class="key">Ctrl F</kbd></button>
+          <button id="history-file" role="menuitem" title="This file's versions: what changed, and putting one back">History</button>
+          <button id="arrange-file" role="menuitem" hidden title="Arrange this workspace's views in Structurizr Local, in a new tab. The layouts are saved to workspace.json">Arrange the views</button>
+          <label class="check menu-check"><input type="checkbox" id="autosave" checked> Save as I type</label>
+        </div>
+      </div>
     </div>
-    <div class="write-bar" id="write-bar" role="toolbar" aria-label="Writing" hidden></div>
     <div class="editor-host" id="editor-host">
       <div class="welcome" id="welcome">
         <h1>techwright</h1>

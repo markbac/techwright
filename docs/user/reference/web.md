@@ -117,11 +117,13 @@ The page has five parts: the header, the explorer on the left, the editor, the p
 
 With no file open, the editor shows the project's **home page**. It has the project's spaces with their pages by status, and its recent commits and open changes. It also lists the pages whose review is overdue and the tasks due this week. Choose **Project home** on a project's menu to open it. On a first run, it offers to clone a repository, make a project, add the examples or read this guide.
 
-**Read** in the preview hides the editor, so the preview fills the window as a viewer of the pages (Alt+R). A link in the preview opens the page it names, previewed the same way. **Back** returns to the page read before (Alt+←). A page opened by a link closes again when you leave it, unless you changed it. **Edit** shows the editor again. A link to another site opens in a new tab.
+**Read** in the preview hides the editor, so the preview fills the window as a viewer of the pages (Alt+R). A link in the preview opens the page it names, previewed the same way, at the heading it names. **Back** returns to the page read before (Alt+←), even after you reload the page. A page opened by a link closes again when you leave it, unless you changed it. **Edit** shows the editor again. A link to another site opens in a new tab.
 
 Click a picture or a diagram in a document's or poster's preview to see it over the whole window. Scroll to zoom, drag to move it, and double-click to switch between fitting the window and its actual size. Escape closes it.
 
-Above a Markdown page is the **writing toolbar**: heading, bold, italic, struck through, code, link, picture, lists, quote, code block, table and a line across. Each works on the words you chose, or puts in an example to type over. A second click takes bold, a list or a quote off again, and Heading steps down a level each click. Ctrl+B, Ctrl+I and Ctrl+Shift+K are bold, italic and link.
+The editor has one bar. It holds the writing tools, the preview, **Convert** and **⋯**, which has **Lint**, **Find and replace**, **History** and **Save as I type**. A Markdown page previews as a document until you choose another preview. When the editor is narrow, the writing tools take a row of their own.
+
+The **writing tools** are heading, bold, italic, struck through, code, link, picture, lists, quote, code block, table and a line across. Each works on the words you chose, or puts in an example to type over. A second click takes bold, a list or a quote off again, and Heading steps down a level each click. Ctrl+B, Ctrl+I and Ctrl+Shift+K are bold, italic and link. From the keyboard, Tab reaches the tools as one stop and the arrow keys move along them.
 
 **Check as I type** checks the page a moment after you stop typing, with techwright's own rules. A dot in the margin and a wavy line mark each issue, and its message shows when you point at it. The count on the toolbar goes to the next issue. Vale's checks run only with **Lint**, as they take longer.
 
@@ -141,7 +143,7 @@ The editor is CodeMirror 6, built into the package with techwright's own Markdow
 - **Hovers.** Point at a directive to see what it does. One that techwright does not know, such as a typo, has a wavy underline.
 - **Folding.** The arrows beside the line numbers fold headings, fences, `[[IF:]]` to `[[ENDIF]]`, `[[BLOCK:]]` to `[[ENDBLOCK]]`, `[[LANDSCAPE]]` to `[[PORTRAIT]]`, tables and `:::` divs.
 - **Snippets.** Start typing a snippet's name, such as `note`, `listtable`, `mermaid` or `if`, and choose it from the list. The snippets are the VS Code extension's. Tab moves to the next place to fill in.
-- **Keys.** Ctrl+S saves, Ctrl+F finds and replaces (or **Find** in the editor's bar), Ctrl+Z undoes, Tab indents a selection.
+- **Keys.** Ctrl+S saves, Ctrl+F finds and replaces (or **Find and replace** in the editor's **⋯** menu), Ctrl+Z undoes, Tab indents a selection.
 - **Structurizr DSL.** A `.dsl` file has its own highlighting, folding of `{ … }` blocks and snippets, and a diagrams preview. Lint shows the model checks at their lines, **Arrange views** opens Structurizr Local, and its history has **Model changes**. See [In techwright web](../how-to/c4.md#in-techwright-web).
 
 ## Live editing
@@ -202,7 +204,7 @@ To add a project from a remote, choose **⤓** (Clone a project) above the proje
 
 ### History
 
-**History**, in the editor's bar or a file's menu, lists the file's versions, newest first. Each version shows its author, its message and, for Markdown, the sections it added, removed or changed. **View** shows a version, and **Restore** puts it back as a new edit, so nothing in the history is lost.
+**History**, in the editor's **⋯** menu or a file's menu, lists the file's versions, newest first. Each version shows its author, its message and, for Markdown, the sections it added, removed or changed. **View** shows a version, and **Restore** puts it back as a new edit, so nothing in the history is lost.
 
 ### Pasted and dropped files
 

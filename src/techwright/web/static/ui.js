@@ -543,14 +543,15 @@ function renderReading() {
   $("#reading-toggle").textContent = on ? "Edit" : "Read";
   $("#reading-toggle").title = on ? "Show the editor again (Alt+R)" : "Hide the editor: read the pages, following their links (Alt+R)";
   $("#reading-toggle").classList.toggle("on", on);
-  $("#reading-back").hidden = !on || !readTrail.length;
+  $("#reading-back").hidden = !on || !readTrail.some((path) => path !== state.active);
 }
 
-const readTrail = [];  // the pages read before this one, for Back
+const readTrail = store.get("read-trail", []);  // the pages read before this one, for Back; kept over a reload
+function keepTrail() { readTrail.splice(0, Math.max(0, readTrail.length - 30)); store.set("read-trail", readTrail); }
 
 /** A link in the preview of ``from``: the page it names is opened, and previewed as ``from`` was. */
 async function followLink(from, href) {
-  const address = href.split("#")[0];
+  const [address, anchor] = href.split("#");
   let path = decodeURIComponent(address.split("?")[0]);
   if (!path) return;
   const parts = path.startsWith("/") ? [from.split("/")[0]] : from.split("/").slice(0, -1);
@@ -565,9 +566,12 @@ async function followLink(from, href) {
   const kind = $("#preview-kind").value;
   if (isMarkdown(path) && kind && kind !== "c4" && !store.get("preview:" + path)) store.set("preview:" + path, kind);
   const leaving = state.docs.get(from), opened = !state.docs.has(path);
-  readTrail.push(from);
-  await openFile(path);
-  if (state.active !== path) { readTrail.pop(); return; }  // it did not open
+  const pushed = readTrail[readTrail.length - 1] !== from;
+  if (pushed) readTrail.push(from);
+  if (anchor) preview.heading = { path, id: anchor };  // the preview opens at the heading
+  await openFile(path, null, anchor ? decodeURIComponent(anchor).replace(/-/g, " ") : null);  // the editor too, when the words match
+  if (state.active !== path) { if (pushed) readTrail.pop(); return; }  // it did not open
+  keepTrail();
   if (opened) state.docs.get(path).byLink = true;
   // Clicking through pages leaves no trail of tabs: a page opened by a link closes again when left, if unchanged
   if (leaving && leaving.byLink && !leaving.dirty && from !== path) await closeDoc(from, true);
@@ -575,7 +579,9 @@ async function followLink(from, href) {
 }
 
 async function readBack() {
-  const path = readTrail.pop();
+  let path = readTrail.pop();
+  while (path && path === state.active) path = readTrail.pop();  // never "back" to the page shown
+  keepTrail();
   if (!path) return renderReading();
   const leaving = state.docs.get(state.active);
   await openFile(path);
@@ -682,4 +688,49 @@ function nextIssue() {
   typedAt += 1;
   editor.jumpTo(issue.line);
   toast(`${issue.message}${issue.suggestion ? " → " + issue.suggestion : ""}`);
+}
+
+// --- the keyboard in toolbars and menus ---------------------------------------------------------------------------
+
+// The writing toolbar is one stop for Tab; the arrow keys, Home and End move along it
+$("#write-bar").addEventListener("keydown", (event) => {
+  const tools = [...$("#write-bar").querySelectorAll(".write-tool")];
+  const at = tools.indexOf(document.activeElement);
+  if (at < 0) return;
+  const to = { ArrowRight: at + 1, ArrowLeft: at - 1, Home: 0, End: tools.length - 1 }[event.key];
+  if (to === undefined) return;
+  event.preventDefault();
+  const next = tools[(to + tools.length) % tools.length];
+  tools.forEach((tool) => tool.tabIndex = tool === next ? 0 : -1);
+  next.focus();
+});
+new MutationObserver(() => $("#write-bar").querySelectorAll(".write-tool").forEach((tool, i) => {
+  if (!tool.dataset.roving) { tool.dataset.roving = "1"; tool.tabIndex = i ? -1 : 0; }
+})).observe($("#write-bar"), { childList: true, subtree: true });
+
+// A menu opened from the keyboard: focus goes to its first item, the arrows move, Escape closes it and goes back
+document.addEventListener("keydown", (event) => {
+  const menu = document.activeElement && document.activeElement.closest(".menu");
+  if (!menu || menu.hidden) return;
+  const items = [...menu.querySelectorAll("button:not([hidden]):not(:disabled), input")];
+  const at = items.indexOf(document.activeElement);
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+    items[(at + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length].focus();
+  } else if (event.key === "Escape") {
+    event.preventDefault();
+    event.stopPropagation();
+    menu.hidden = true;
+    const opener = menu.parentElement.querySelector(":scope > button");
+    if (opener) opener.focus();
+  }
+}, true);  // before the page's own Escape, which closes the menu and loses the focus
+for (const id of ["more-button", "convert-button"]) {
+  $("#" + id).addEventListener("keydown", (event) => {
+    if (event.key !== "Enter" && event.key !== " " && event.key !== "ArrowDown") return;
+    event.preventDefault();
+    $("#" + id).click();
+    const menu = $("#" + id).parentElement.querySelector(".menu");
+    if (!menu.hidden) { const first = menu.querySelector("button:not([hidden]):not(:disabled), input"); if (first) first.focus(); }
+  });
 }

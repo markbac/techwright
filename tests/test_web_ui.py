@@ -137,6 +137,7 @@ def test_the_page_has_the_redesigns_parts():
         'id="reading-back"',
         'id="write-bar"',
         'data-view="find"',
+        'id="more-button"',
     ):
         assert part in page
     assert "--accent: #4f46e5" in (static / "app.css").read_text(encoding="utf-8")  # indigo
@@ -163,6 +164,7 @@ def test_a_preview_sends_its_links_and_pictures_to_the_page(root, monkeypatch):
     from techwright.web import app as web_app
 
     assert "techwrightLink" in web_app.LINKS and "techwrightZoom" in web_app.ZOOM
+    assert "[#&]a=" in web_app.SCROLL  # a link to a heading opens the page there
     output = root / "built.html"
     output.write_text("<html><body><p><a href='other.md'>Other</a></p></body></html>", encoding="utf-8")
 

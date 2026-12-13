@@ -339,7 +339,7 @@ pre.version-text { max-height: 60vh; overflow: auto; background: var(--code-bg);
 .comment .reply { margin: 6px 0 0 12px; padding-left: 8px; border-left: 2px solid var(--border, #888); }
 
 /* --- The redesign (#264): header, tree, grouped tabs, status bar, Changes, help, palette and home ------------- */
-.crumbs { display: flex; align-items: center; gap: 4px; margin-left: 14px; font-size: 13px; color: #c7d2fe; min-width: 0; overflow: hidden; white-space: nowrap; }
+.crumbs { display: flex; align-items: center; gap: 4px; margin-left: 14px; font-size: 13px; color: #e0e7ff; min-width: 0; overflow: hidden; white-space: nowrap; }
 .crumbs button { background: transparent; border: none; color: #e0e7ff; padding: 2px 4px; border-radius: 4px; }
 .crumbs button:hover { background: rgba(255, 255, 255, .14); color: #fff; }
 .crumbs .sep { opacity: .6; }
@@ -492,39 +492,39 @@ button.card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
   .layout.reading { grid-template-columns: var(--w-sidebar, 280px) 5px minmax(0, 1fr); }
   .layout.reading > .editor-pane, .layout.reading > .splitter[data-split="side"] { display: none; }
 }
-.reading-toggle.on { background: var(--accent); color: #fff; }
-.reading-toggle.on:hover { background: var(--accent-strong); color: #fff; }
+.reading-toggle.on { background: var(--accent); color: var(--panel); }
+.reading-toggle.on:hover { background: var(--accent-strong); color: var(--panel); }
 
 /* The writing toolbar */
-.write-bar { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.write-bar { display: flex; align-items: center; gap: 6px; flex: 1 1 auto; min-width: 0; }
 .write-tools { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
 @container (max-width: 560px) { .write-check-words { display: none; } }
 .editor-pane { container-type: inline-size; }
 .write-bar[hidden] { display: none; }
 .write-tool { min-width: 28px; height: 26px; padding: 0 6px; border: 1px solid transparent; background: none; border-radius: 6px; color: var(--text);
   font: 600 13px/1 var(--sans, inherit); display: inline-flex; align-items: center; justify-content: center; flex: none; }
-.write-tool:hover { background: var(--hover, rgba(79, 70, 229, .08)); border-color: var(--line); }
+.write-tool:hover { background: var(--accent-soft); border-color: var(--line); }
 .write-tool .svg-ico { width: 15px; height: 15px; }
 .w-italic { font-style: italic; font-family: Georgia, serif; }
 .w-strike { text-decoration: line-through; }
 .w-code { font-family: var(--mono); }
 .write-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; flex: none; }
 .write-issues { flex: none; height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--line); background: none; font-size: 12px; white-space: nowrap; }
-.write-issues.has { color: #b45309; border-color: #f59e0b; background: rgba(245, 158, 11, .1); }
+.write-issues.has { color: var(--warn); border-color: var(--warn); background: color-mix(in srgb, var(--warn) 10%, transparent); }
 .write-issues.notes { color: var(--accent); }
-.write-issues.clean { color: #15803d; }
+.write-issues.clean { color: var(--ok); }
 .write-check { font-size: 12px; white-space: nowrap; margin-left: 6px; flex: none; }
 
 /* Issues in the editor, from lint as you type */
 .cm-issue-gutter { width: 10px; }
 .cm-issue-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-top: .55em; cursor: help; }
-.cm-issue-dot.cm-issue-error { background: #dc2626; }
-.cm-issue-dot.cm-issue-warning { background: #f59e0b; }
-.cm-issue-dot.cm-issue-info { background: #6366f1; }
+.cm-issue-dot.cm-issue-error { background: var(--danger); }
+.cm-issue-dot.cm-issue-warning { background: var(--warn); }
+.cm-issue-dot.cm-issue-info { background: var(--accent); }
 .cm-issue { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-skip-ink: none; text-underline-offset: 3px; }
-.cm-issue.cm-issue-error { text-decoration-color: #dc2626; }
-.cm-issue.cm-issue-warning { text-decoration-color: #f59e0b; }
-.cm-issue.cm-issue-info { text-decoration-color: rgba(99, 102, 241, .55); text-decoration-style: dotted; }
+.cm-issue.cm-issue-error { text-decoration-color: var(--danger); }
+.cm-issue.cm-issue-warning { text-decoration-color: var(--warn); }
+.cm-issue.cm-issue-info { text-decoration-color: color-mix(in srgb, var(--accent) 60%, transparent); text-decoration-style: dotted; }
 
 /* A phone: a compact header, four places at the bottom, room for a finger */
 @media (max-width: 700px) {
@@ -545,7 +545,6 @@ button.card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
   .editor-bar > * { flex: none; white-space: nowrap; }
   .top > .spacer { display: none; }
   .crumbs { flex: 1; }
-  .editor-bar .check { display: none; }
   .tabs { display: none; }  /* the header says which page; Find anything goes to another */
   .write-tool { min-width: 38px; height: 36px; font-size: 15px; }
   .write-tool .svg-ico { width: 18px; height: 18px; }
@@ -559,3 +558,22 @@ button.card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
   .zoom-bar { flex-wrap: wrap; }
   .zoom-bar .zoom-title { flex-basis: 100%; }
 }
+
+/* The editor's one bar: the writing tools, then the page's state, preview, Convert and ⋯ */
+.editor-bar { flex-wrap: nowrap; gap: 6px; padding: 4px 8px; }
+.editor-bar > :not(.write-bar) { flex: none; }
+.editor-bar .spacer { flex: 1 0 0; min-width: 0; }
+.write-bar:not([hidden]) + .spacer { display: none; }
+.more-button { font-size: 16px; line-height: 1; padding: 3px 10px; }
+.menu .menu-check { display: flex; gap: 8px; align-items: center; padding: 6px 10px; border-top: 1px solid var(--line); margin-top: 4px; font-size: 13px; }
+.menu button:has(kbd) { display: flex; align-items: center; justify-content: space-between; gap: 14px; white-space: nowrap; }
+@container (max-width: 1080px) {
+  .editor-bar { flex-wrap: wrap; row-gap: 4px; }
+  .editor-bar .write-bar { order: 9; flex-basis: 100%; border-top: 1px solid var(--line); padding-top: 4px; }
+  .write-bar:not([hidden]) + .spacer { display: block; }
+}
+
+/* Keyboard focus: a ring wherever focus can go, white on the indigo header */
+a:focus-visible, [tabindex]:focus-visible, .write-tool:focus-visible, .menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.top button:focus-visible, .top a:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
+.phone-nav button:focus-visible { outline-offset: -3px; }
