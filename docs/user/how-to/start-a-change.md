@@ -18,7 +18,7 @@ Make edits on a branch of their own, so they can be reviewed before they reach t
 
 ## Steps
 
-1. Choose **Start a change** on the project's menu in the file tree, and name it, such as `pump limits`.
+1. Choose **Start a change** in the **Changes** tab, or on the project's menu in the file tree, and name it, such as `pump limits`.
 1. Open the change under the project, and edit its files. Everyone who opens the change edits the same files.
 1. Save a checkpoint with **Save with message**, when you want one in the history.
 1. For a controlled document, request a review: see [Review a change](review.md).

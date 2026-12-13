@@ -37,7 +37,7 @@ from ..hub.spaces import Spaces
 from ..hub.store import Store
 from . import samples
 from .jobs import Job, JobManager, techwright_command
-from . import c4, control, library, versions, wikis
+from . import c4, control, guide, library, versions, wikis
 from .people import People, git_identity, hub_file, install
 from .preview import KINDS as PREVIEW_KINDS
 from .preview import PreviewManager
@@ -73,6 +73,28 @@ html.techwright-dark svg:not(svg svg),html.techwright-dark [style*="background-i
 set(/[#&]t=dark/.test(location.hash));
 addEventListener('message',function(e){if(e.source===parent&&e.data&&typeof e.data.techwrightDark==='boolean'){
 set(e.data.techwrightDark);}});})();</script>"""
+# Added to a document's or poster's preview: a picture or diagram that is clicked is sent to the explorer, which
+# shows it over the whole window, to zoom and pan. A diagram drawn in the page (SVG) is sent as its markup, which
+# the explorer shows as a picture, so nothing in it runs; a picture is sent as its address.
+ZOOM = """<style>img,svg{cursor:zoom-in}a img,svg svg{cursor:auto}</style>
+<script>(function(){addEventListener('click',function(e){if(e.defaultPrevented||e.button)return;
+var n=e.target.closest&&e.target.closest('img,svg');if(!n||n.closest('a'))return;
+while(n.ownerSVGElement)n=n.ownerSVGElement;var r=n.getBoundingClientRect();if(r.width<40&&r.height<40)return;
+var m={techwrightZoom:{title:(n.getAttribute('alt')||n.getAttribute('aria-label')||'').slice(0,200)}};
+if(n.tagName.toLowerCase()==='img'){m.techwrightZoom.src=n.currentSrc||n.src;}
+else{var c=n.cloneNode(true);c.setAttribute('xmlns','http://www.w3.org/2000/svg');
+if(!c.getAttribute('viewBox')&&r.width)c.setAttribute('viewBox','0 0 '+r.width+' '+r.height);
+c.setAttribute('width',Math.round(r.width));c.setAttribute('height',Math.round(r.height));
+m.techwrightZoom.svg=new XMLSerializer().serializeToString(c);}
+var f=n.closest('figure');if(f&&!m.techwrightZoom.title){var cap=f.querySelector('figcaption');
+if(cap)m.techwrightZoom.title=cap.textContent.trim().slice(0,200);}
+e.preventDefault();parent.postMessage(m,'*');});})();</script>"""
+# Added to every preview but a model's: a link to another page of the project is sent to the explorer, which opens
+# that page, as the sandboxed preview cannot; a link to another site opens in a new tab; one within the page works.
+LINKS = """<script>(function(){addEventListener('click',function(e){if(e.defaultPrevented||e.button||e.ctrlKey||e.metaKey)return;
+var a=e.target.closest&&e.target.closest('a[href]');if(!a)return;var h=a.getAttribute('href');if(!h||h.charAt(0)==='#')return;
+e.preventDefault();if(/^[a-z][a-z0-9+.-]*:/i.test(h)){if(/^(https?|mailto):/i.test(h))window.open(h,'_blank','noopener');return;}
+parent.postMessage({techwrightLink:h},'*');});})();</script>"""
 WAITING = """<!doctype html><meta name="color-scheme" content="light dark">
 <p style="font:15px sans-serif;color:#888;padding:1em">Building the preview...</p>
 <script>if(/[#&]t=dark/.test(location.hash))document.documentElement.style.background='#1c2027';</script>"""
@@ -258,6 +280,7 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
     control.install(app, people, workspace, saver, changes, live, jobs if settings.freeze_on_approve else None)
     library.install(app, people, workspace)
     wikis.install(app, people, workspace, wiki_index, edited)
+    guide.install(app)
     arranger = c4.install(app, people, workspace, wiki_index, layout_saved, settings.arranger)
     app.state.arranger = arranger
     need = people.need
@@ -442,8 +465,12 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
             need(request, path, "admin")  # a whole project: only its admins
         need(request, path, "author")
         full = workspace.resolve(path, must_exist=True)
+        whole = "/" not in path.strip("/")
         workspace.delete(path)
-        edited(request, full)
+        if whole:  # a whole project: its history went with it, so there is nothing to commit
+            wiki_index.forget(path.strip("/") + "/")
+        else:
+            edited(request, full)
         previews.changed(full)
         return {"deleted": path}
 
@@ -640,7 +667,8 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
         if preview is None or not preview.output.is_file():
             return HTMLResponse(WAITING, headers=_no_store())
         page = preview.output.read_text(encoding="utf-8", errors="replace")
-        added = SCROLL + DARK
+        added = SCROLL + DARK + (ZOOM if preview.kind in ("document", "poster") else "")
+        added += LINKS if preview.kind != "c4" else ""
         page = page.replace("</body>", added + "</body>", 1) if "</body>" in page else page + added
         # The page is the user's Markdown made HTML, so it runs in a sandbox of its own, away from this site
         headers = {**_no_store(), "Content-Security-Policy": "sandbox allow-scripts allow-popups allow-modals"}

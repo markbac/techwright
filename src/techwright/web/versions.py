@@ -38,6 +38,38 @@ class RestoreBody(BaseModel):
     commit: str
 
 
+class SyncBody(BaseModel):
+    path: str  # a project, a change or anything in one
+
+
+STATES = {"A": "added", "M": "modified", "D": "deleted", "R": "renamed", "?": "added", "U": "clash"}
+
+
+def _details(top: Path, prefix: str) -> dict:
+    """The edited files of a worktree (paths below the workspace), its distance from its upstream and its last
+    commits."""
+    edited = []
+    for line in git(top, "status", "--porcelain", "-uall", check=False).splitlines():
+        if len(line) < 4:
+            continue
+        staged, unstaged = line[0], line[1]
+        code = staged if staged != " " else unstaged  # "??" is a file Git does not know yet
+        path = line[3:].split(" -> ")[-1].strip('"')
+        edited.append({"path": f"{prefix}/{path}", "state": STATES.get(code, "modified")})
+    ahead = behind = 0
+    upstream = git(top, "rev-parse", "--abbrev-ref", "--symbolic-full-name", "@{u}", check=False).strip() or None
+    if upstream:
+        counts = git(top, "rev-list", "--left-right", "--count", f"{upstream}...HEAD", check=False).split()
+        if len(counts) == 2:
+            behind, ahead = int(counts[0]), int(counts[1])
+    recent = []
+    for line in git(top, "log", "-8", "--format=%h%x1f%an%x1f%at%x1f%s", check=False).splitlines():
+        parts = line.split("\x1f")
+        if len(parts) == 4:
+            recent.append({"commit": parts[0], "author": parts[1], "time": int(parts[2]), "message": parts[3]})
+    return {"edited": edited[:200], "ahead": ahead, "behind": behind, "upstream": upstream, "recent": recent}
+
+
 class CloneBody(BaseModel):
     name: str
     url: str
@@ -67,14 +99,40 @@ def install(
 
     @app.get("/api/git")
     def status(request: Request, project: str = Query(...)):
+        """A project's or change's Git, for the status bar and the Changes tab: its branch and remote, the files
+        edited since the last commit, how far it is ahead of and behind its remote (as last fetched), and its
+        recent commits."""
         people.need(request, project)
         top = workspace.project_of(project)
         repo = toplevel(top) == top.resolve() and has_commits(top)
         name = project.split("/", 1)[0].split(SEP, 1)[0]
-        return {
+        found = {
             "repository": repo, "branch": branch(top) if repo else None, "remote": remote_url(top) if repo else None,
             "waiting": saver.waiting(top), "changes": [c.public() for c in changes.list(name)] if repo or SEP in project else [],
+            "edited": [], "ahead": 0, "behind": 0, "upstream": None, "recent": [],
         }  # fmt: skip
+        if repo:
+            found.update(_details(top, workspace.relative(top)))
+        return found
+
+    @app.post("/api/sync")
+    def sync(body: SyncBody, request: Request):
+        """Commit what is waiting, bring in the remote's changes and send this branch's own: Sync in the status bar."""
+        people.need(request, body.path, "author")
+        top, _ = worktree(body.path)
+        if not (toplevel(top) == top.resolve() and has_commits(top)):
+            raise WorkspaceError(f"{top.name} has no history yet: it starts with the first save")
+        flush(top)
+        saver.commit(top)
+        if not remote_url(top):
+            return {"state": "no remote", "pushed": False}
+        try:
+            pulled = saver.pull(top)
+        except GitError as exc:
+            raise WorkspaceError(f"Could not bring in the remote's changes: {exc}", 409) from None
+        if pulled == "clash":
+            raise WorkspaceError("The remote changed the same lines: it was not merged. See the notifications", 409)
+        return {"state": pulled, "pushed": saver.push(top)}
 
     @app.post("/api/changes")
     def start_change(body: ChangeBody, request: Request):

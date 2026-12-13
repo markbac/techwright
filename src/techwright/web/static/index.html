@@ -4,13 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>techwright</title>
-<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%232f6fdf'/%3E%3Cpath d='M9 7h9l6 6v12H9z' fill='%23fff'/%3E%3Cpath d='M18 7v6h6' fill='%23b8cdf5'/%3E%3C/svg%3E">
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><span class="logo"></span>techwright <span class="muted" id="version"></span></div>
+  <div class="brand"><img class="logo" src="/static/logo.svg" alt="">techwright <span class="brand-version" id="version"></span></div>
+  <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
   <div class="spacer"></div>
+  <button class="find-anything" id="find-anything" title="Pages and commands (Ctrl+K)"><span class="ico-search"></span> Find anything <kbd>Ctrl K</kbd></button>
   <a class="ghost" href="/library" title="The approved versions of controlled documents">Library</a>
   <button class="ghost" id="jobs-badge" title="Jobs">Jobs <span class="count" id="jobs-running" hidden>0</span></button>
   <div class="menu-wrap">
@@ -21,6 +23,7 @@
     <button class="ghost" id="user-button" title="Your account"></button>
     <div class="menu right" id="user-menu" hidden></div>
   </div>
+  <button class="ghost" id="help-button" title="Help: the user guide (F1)">?</button>
   <button class="ghost" id="theme-toggle" title="Light or dark">◐</button>
 </header>
 
@@ -79,19 +82,36 @@
   <div class="splitter" data-split="side"></div>
 
   <section class="side-pane" id="side-pane">
+    <div class="side-groups" id="side-groups">
+      <button data-group="preview" class="active">Preview</button>
+      <button data-group="check">Check <span class="count" id="count-check" hidden></span></button>
+      <button data-group="changes">Changes <span class="count" id="count-changes" hidden></span></button>
+      <button data-group="find">Find</button>
+      <button data-group="help">Help</button>
+    </div>
     <div class="side-tabs">
       <button data-side="preview" class="active">Preview</button>
       <button data-side="lint">Lint</button>
       <button data-side="jobs">Jobs</button>
+      <button data-side="changes">Edited files</button>
       <button data-side="history">History</button>
       <button data-side="review">Review</button>
       <button data-side="search">Search</button>
       <button data-side="links">Links</button>
       <button data-side="tasks">Tasks</button>
+      <button data-side="help">Guide</button>
+    </div>
+    <div class="side-body" data-body="changes" hidden>
+      <div class="history" id="changes"><p class="muted">Open a file to see its project's changes here.</p></div>
+    </div>
+    <div class="side-body" data-body="help" hidden>
+      <div class="history help" id="help"></div>
     </div>
     <div class="side-body" data-body="preview">
       <div class="preview-bar">
         <div class="preview-state" id="preview-state">Choose a preview for a Markdown file.</div>
+        <button class="ghost small" id="reading-back" hidden title="Back to the page read before (Alt+←)">← Back</button>
+        <button class="ghost small reading-toggle" id="reading-toggle">Read</button>
         <button class="ghost small" id="preview-page" title="The preview page: Auto is dark for documents when this page is dark, and as built for slides and posters">Page: Auto</button>
       </div>
       <div class="preview-error" id="preview-error" hidden></div>
@@ -126,6 +146,15 @@
   </section>
 </main>
 
+<footer class="status-bar" id="status-bar">
+  <span class="sb-item" id="sb-branch" title="The branch you are editing"></span>
+  <span class="sb-item" id="sb-saved"></span>
+  <button class="sb-item sb-button" id="sb-sync" title="Save, bring in others' changes and send yours" hidden></button>
+  <span class="spacer"></span>
+  <button class="sb-item sb-button" id="sb-lint" title="Lint this file" hidden></button>
+  <button class="sb-item sb-button" id="sb-keys" title="Keyboard shortcuts">⌨ Shortcuts</button>
+</footer>
+
 <nav class="phone-nav" id="phone-nav">
   <button data-view="files" class="active">Files</button>
   <button data-view="edit">Editor</button>
@@ -154,5 +183,6 @@
 <script src="/static/versions.js"></script>
 <script src="/static/wiki.js"></script>
 <script src="/static/c4.js"></script>
+<script src="/static/ui.js"></script>
 </body>
 </html>

@@ -37,6 +37,21 @@ class WorkspaceError(Exception):
         self.status = status
 
 
+def _git_of(folder: Path) -> dict:
+    """The branch a project is on and whether it has a remote, read from its .git without running Git: the
+    explorer shows them on every project."""
+    git = folder / ".git"
+    try:
+        head = (git / "HEAD").read_text(encoding="utf-8").strip()
+        config = (git / "config").read_text(encoding="utf-8")
+    except OSError:
+        return {"branch": None, "remote": False}
+    return {
+        "branch": head.removeprefix("ref: refs/heads/") if head.startswith("ref:") else head[:7],
+        "remote": '[remote "origin"]' in config,
+    }
+
+
 @dataclass
 class Workspace:
     root: Path
@@ -86,7 +101,13 @@ class Workspace:
         found = []
         for entry in sorted(self.root.iterdir(), key=lambda p: p.name.lower()):
             if entry.is_dir() and not entry.name.startswith("."):
-                found.append({"name": entry.name, "config": any((entry / name).is_file() for name in CONFIG_NAMES)})
+                found.append(
+                    {
+                        "name": entry.name,
+                        "config": any((entry / name).is_file() for name in CONFIG_NAMES),
+                        **_git_of(entry),
+                    }
+                )
         return found
 
     def tree(self, relative: str) -> dict:

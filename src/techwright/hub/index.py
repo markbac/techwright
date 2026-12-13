@@ -122,6 +122,12 @@ class Index:
             for table in ("pages", "sections", "links", "tasks"):
                 self.db.execute(f"DELETE FROM {table} WHERE path = ?", (relative,))
 
+    def forget(self, prefix: str) -> None:
+        """Forget every page below a folder, as when a whole project is deleted."""
+        with self.lock, self.db:
+            for table in ("pages", "sections", "links", "tasks"):
+                self.db.execute(f"DELETE FROM {table} WHERE substr(path, 1, ?) = ?", (len(prefix), prefix))
+
     def refresh(self) -> int:
         """Index what changed since last time, and forget what is gone. Returns how many files were indexed."""
         known = {row["path"]: row["stamp"] for row in self._run("SELECT path, stamp FROM pages")}
@@ -158,8 +164,21 @@ class Index:
         return [dict(row) for row in rows]
 
     def pages(self, prefix: str = "") -> list[dict]:
-        rows = self._run("SELECT path, title, tags FROM pages WHERE path LIKE ? ORDER BY path", prefix + "%")
-        return [dict(row) for row in rows]
+        """Each page's path, title and tags, with the status, version and number of its front matter when it
+        has them, for the chips of the file tree."""
+        rows = self._run("SELECT path, title, tags, front FROM pages WHERE path LIKE ? ORDER BY path", prefix + "%")
+        found = []
+        for row in rows:
+            page = {"path": row["path"], "title": row["title"], "tags": row["tags"]}
+            try:
+                front = json.loads(row["front"] or "{}")
+            except ValueError:
+                front = {}
+            for key in ("status", "version", "number", "review_due"):
+                if isinstance(front.get(key), (str, int, float)) and str(front[key]).strip():
+                    page[key] = str(front[key]).strip()
+            found.append(page)
+        return found
 
     def backlinks(self, path: Path, resolver: wiki.Resolver) -> list[dict]:
         """The links to a page, from any page: by its file name, title or path, as the resolver finds them."""

@@ -93,7 +93,7 @@ def test_absolute_looking_paths_stay_inside(root, path):
 
 
 def test_projects_and_tree(client):
-    assert client.get("/api/projects").json() == [{"name": "demo", "config": False}]
+    assert client.get("/api/projects").json() == [{"name": "demo", "config": False, "branch": None, "remote": False}]
     tree = client.get("/api/tree", params={"path": "demo"}).json()
     assert [c["name"] for c in tree["children"]] == ["images", "guide.md"]  # folders first
     assert tree["children"][0]["children"][0]["path"] == "demo/images/a.png"

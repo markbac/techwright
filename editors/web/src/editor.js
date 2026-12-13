@@ -174,14 +174,22 @@ function create(host, handlers) {
 
   /**
    * A file's live document, shared with everyone who has it open: resolves once it has the server's text.
-   * ``person`` is {name, id}; ``onPeople(names)`` hears who else is there.
+   * ``person`` is {name, id}; ``onPeople(names)`` hears who else is there. ``onLost()`` is called when the server
+   * refuses this document as an earlier room's (after the server restarted, or the room ended): merged, its text
+   * would be there twice, so the page opens the file again instead.
    */
-  function newLiveDoc(path, person, onPeople) {
+  function newLiveDoc(path, person, onPeople, onLost) {
     const ydoc = new Y.Doc();
     const base = (location.protocol === "https:" ? "wss://" : "ws://") + location.host + "/live";
     const provider = new WebsocketProvider(base, path.split("/").map(encodeURIComponent).join("/"), ydoc);
     const hue = [...String(person.id ?? person.name)].reduce((h, c) => (h * 31 + c.charCodeAt(0)) % 360, 7);
     provider.awareness.setLocalStateField("user", { name: person.name, color: `hsl(${hue} 70% 45%)`, colorLight: `hsl(${hue} 70% 45% / .2)` });
+    provider.on("connection-close", (event) => {
+      if (event && event.code === 4409) {  // STALE in techwright/hub/live.py
+        provider.disconnect();  // no reconnecting with this document
+        if (onLost) onLost();
+      }
+    });
     provider.awareness.on("change", () => {
       const others = [...provider.awareness.getStates().entries()].filter(([id]) => id !== ydoc.clientID).map(([, s]) => s.user && s.user.name).filter(Boolean);
       if (onPeople) onPeople(others);

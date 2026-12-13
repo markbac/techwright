@@ -5,6 +5,10 @@ Yjs's sync protocol over a WebSocket, so every keystroke reaches the others at o
 names. The server writes the document back to its file when it has been quiet for a moment, and records who
 changed it, so the commits name them. A change to the file from elsewhere (a pull, a restore, a build) is
 merged into the document as an edit, so the editors see it. A room ends when its last editor leaves.
+
+Each room has an epoch of its own, in the document's ``meta`` map. A browser that kept an earlier room's document,
+as across a restart of the server or after its room ended, would send all of it to the new room, and the text
+would be there twice. Its update carries the earlier epoch, so it is refused, and the browser opens the file again.
 """
 
 from __future__ import annotations
@@ -12,12 +16,13 @@ from __future__ import annotations
 import difflib
 import logging
 import time
+import uuid
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 import anyio
-from pycrdt import Channel, Doc, Text, YMessageType, YSyncMessageType
+from pycrdt import Channel, Doc, Map, Text, YMessageType, YSyncMessageType, read_message
 from pycrdt.websocket import YRoom
 
 from .store import User
@@ -26,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 QUIET = 1.5  # seconds with no edits before a document is written to its file
 TICK = 0.5  # seconds between looks at the rooms
+STALE = 4409  # the close code for a browser whose document is an earlier room's: it opens the file again
 
 
 class Connection(Channel):
@@ -56,6 +62,13 @@ class Connection(Channel):
                 YSyncMessageType.SYNC_STEP2, YSyncMessageType.SYNC_UPDATE)  # fmt: skip
             if edit and not self.can_edit:
                 continue  # a reader's edit: dropped, so it reaches no one
+            if edit and _epoch(message) not in (None, self.room.epoch):
+                logger.info(f"{self.user.login} sent {self._path} of an earlier room: opened again, not merged")
+                try:
+                    await self.websocket.close(code=STALE)
+                except Exception:  # gone already
+                    pass
+                raise StopAsyncIteration()
             if edit:
                 self.room.editors[self.user.id] = self.user
             return message
@@ -71,6 +84,7 @@ class Room:
     changed: float = 0.0  # when the document was last seen to change, by monotonic time; 0 when it is as written
     editors: dict[int, User] = field(default_factory=dict)  # who edited since the last write
     seen: str = ""  # the text at the last look, to tell when edits stop
+    epoch: str = ""  # this room's own, in the document's meta map
 
     @property
     def text(self) -> Text:
@@ -108,7 +122,9 @@ class Live:
                 text = file.read_text(encoding="utf-8") if file.is_file() else ""
                 doc = Doc()
                 doc["text"] = Text(text)
-                room = Room(path, file, YRoom(ydoc=doc, log=logger), text, _stamp(file), seen=text)
+                epoch = uuid.uuid4().hex
+                doc["meta"] = Map({"epoch": epoch})
+                room = Room(path, file, YRoom(ydoc=doc, log=logger), text, _stamp(file), seen=text, epoch=epoch)
                 await self.group.start(room.yroom.start)
                 self.rooms[path] = room
             return self.rooms[path]
@@ -188,6 +204,19 @@ class Live:
                 if tag in ("replace", "insert"):
                     room.text.insert(i1, new[j1:j2])
         room.written, room.seen, room.changed = new, room.text.to_py(), 0.0
+
+
+def _epoch(message: bytes) -> str | None:
+    """The room epoch an update from a browser carries, if it carries one: only a document of another room does,
+    since a browser never sends the server what the server's room already has."""
+    try:
+        update = read_message(message[2:])
+        scratch = Doc()
+        scratch.apply_update(update)
+        value = scratch.get("meta", type=Map).get("epoch")
+    except Exception:  # not one to read: left to the room
+        return None
+    return str(value) if value else None
 
 
 def _stamp(file: Path) -> float:
