@@ -47,7 +47,7 @@ VECTOR_TYPES = {"image/x-emf", "image/emf", "image/x-wmf", "image/wmf", "image/s
 # What python-docx and python-pptx write into a new file's comments: not a description anyone wrote
 LIBRARY_DEFAULTS = re.compile(r"^\s*generated (by|using) python-(docx|pptx)\s*$", re.IGNORECASE)
 CUSTOM_KEYS = {
-    "version": "version", "document_number": "document_id", "document_id": "document_id", "classification": "classification",
+    "version": "version", "document_number": "document_number", "document_id": "document_number", "classification": "classification",
     "status": "status", "company": "company", "description": "description",
 }  # fmt: skip
 

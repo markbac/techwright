@@ -18,6 +18,9 @@ NEW_RULES = {
     "DOC011": "error",
     "DOC012": "warning",
     "DOC013": "info",
+    "DOC015": "warning",
+    "DOC016": "warning",
+    "DOC017": "warning",
 }
 
 
@@ -99,7 +102,7 @@ documents:
         )
     )
     metadata = config.documents["g"].metadata()
-    assert (metadata.title, metadata.document_id, metadata.keywords) == ("Guide", "GD-1", "a, b")
+    assert (metadata.title, metadata.document_number, metadata.keywords) == ("Guide", "GD-1", "a, b")
     assert metadata.extra == {"classification": "Internal"}
 
 

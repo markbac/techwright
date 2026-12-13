@@ -44,6 +44,9 @@ A poster's Markdown, named under `posters:` in `techwright.yml`, is linted with 
 | `DOC012` | Structure | warning | A document of `techwright.yml` without a heading `lint.required_sections` asks for, in any of its files |
 | `DOC013` | Terminology | info | A word written both hyphenated and closed up across the files linted together (`e-mail` and `email`). The rarer spelling is reported |
 | `DOC014` | Link | warning | A wiki link that more than one page could mean (give the path), or a misspelt directive such as `[[LANDSCAPEE]]`, which is a link |
+| `DOC015` | Control | warning | Under document control (`control: light` or `controlled`), a page without a field the level needs, such as `owner` or `status`, or with a value that is not allowed. See [Document control](18_document_control.md) |
+| `DOC016` | Control | warning | Under document control, a page whose `review_due` date has passed |
+| `DOC017` | Control | warning | Under document control, a document number that `doc-numbers.yml` does not list. Two pages with the same number are always an error |
 
 - **Required sections**: `lint.required_sections` maps a document to the headings it must have, or `*` to every document: `{'*': [Introduction, Scope], spec: [Requirements]}`. A document's own list replaces the `*` one. Case and a leading number such as `2.1` are ignored.
 - **Glossary**: a wrong spelling listed under two terms, or a term listed as a wrong spelling of another, is a configuration error.

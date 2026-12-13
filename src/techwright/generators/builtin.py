@@ -39,6 +39,7 @@ OPTIONS: dict[str, tuple[str, ...]] = {
     "python": ("*callable",),
     "coverage": ("source", "by", "chapters", "types", "topic", "stub_words", "title"),
     "c4": ("*source", "levels", "systems", "diagrams", "heading_offset"),
+    "register": ("source", "title", "problems"),
 }
 C4_DIAGRAMS = ("plantuml", "mermaid", "none")
 COVERAGE_STUB_WORDS = 30  # a page with fewer words than this, or `status: stub`, is a stub
@@ -165,7 +166,7 @@ def documents(spec: GeneratorSpec, project: ProjectConfig) -> str:
         )
         target = first if link == "source" else project.output_path(doc, link, meta.version)
         title = f"[{_cell(meta.title)}]({_link(spec, target)})" if target is not None else _cell(meta.title)
-        rows.append([title, meta.document_id or "", meta.version or "", meta.status or ""])
+        rows.append([title, meta.document_number or "", meta.version or "", meta.status or ""])
     return _heading(spec, "Documents") + _table(["Document", "Number", "Version", "Status"], rows)
 
 
@@ -638,6 +639,43 @@ def c4(spec: GeneratorSpec, project: ProjectConfig) -> str:
     return shift_headings(text, int(spec.options.get("heading_offset", 0)), spec.output.name) + "\n"
 
 
+def register(spec: GeneratorSpec, project: ProjectConfig) -> str:
+    """The documents below ``source`` (default the project folder) that have a document number: number, title,
+    version, status, owner and review date, from their front matter, checked against ``doc-numbers.yml``.
+    With ``problems: true`` (the default) what the check finds is listed under the table."""
+    import datetime
+
+    from techwright import control
+    from techwright.new import NewError
+
+    folder = _path(spec, project) if spec.options.get("source") else project.root.resolve()
+    if not folder.is_dir():
+        raise GeneratorError(f"{folder} is not a folder")
+    try:
+        check = control.check_register(folder, skip=[spec.output, *project.lint.generated])
+    except NewError as exc:
+        raise GeneratorError(str(exc)) from exc
+    today = datetime.date.today()
+    rows = []
+    for page in check.documents:
+        due = page.review_due.isoformat() if page.review_due else (page.review_due_text or "")
+        if page.overdue(today):
+            due += " (overdue)"
+        rows.append([page.number, f"[{_cell(page.title)}]({_link(spec, page.path)})", page.version or "",
+                     page.canonical_status or "", page.owner or "", due])  # fmt: skip
+    out = _heading(spec, "Document register")
+    if not rows:
+        out += "No page below this folder has a document number yet.\n"
+    else:
+        out += _table(["Number", "Document", "Version", "Status", "Owner", "Review due"], rows) + "\n"
+    if spec.options.get("problems", True) and check.problems:
+        out += "\n## Problems\n\n" + "".join(
+            f"- {f'[{_cell(p.path.name)}]({_link(spec, p.path)}): ' if p.path else ''}{_cell(p.message)}\n"
+            for p in check.problems
+        )
+    return out
+
+
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
 
@@ -663,4 +701,5 @@ GENERATORS = {
     "command": command,
     "coverage": coverage,
     "c4": c4,
+    "register": register,
 }

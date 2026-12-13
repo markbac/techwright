@@ -31,7 +31,7 @@ def _combine_metadata(doc: DocumentConfig, first: Metadata, heading: str | None,
     merged = Metadata(
         **{
             name: getattr(configured, name) or getattr(first, name)
-            for name in ("title", "subtitle", "author", "date", "version", "status", "document_id", "keywords")
+            for name in ("title", "subtitle", "author", "date", "version", "status", "document_number", "keywords")
         },
         extra={**first.extra, **configured.extra},
     )

@@ -22,6 +22,7 @@ from ..blueprint import shipped
 from .. import __version__
 from ..config import CONFIG_NAMES
 from ..hub.backup import nightly
+from ..hub.reminders import daily as review_reminders
 from ..hub.changes import Changes
 from ..hub.github import GitHubApp
 from ..hub.live import QUIET as LIVE_QUIET
@@ -91,6 +92,7 @@ class Settings:
     git_loop: bool = True  # commit, push, pull and back up in the background; tests drive it themselves
     backup_dir: Path | None = None  # where the nightly backups go (default: .techwright/backups in the workspace)
     backup_hour: int = 2  # the hour of the night they are made, local time
+    reminder_hour: int = 8  # when owners are told of documents due for review, local time (document control)
     live_quiet: float = LIVE_QUIET  # seconds with no live edits before the document is written to its file
     arranger: object = None  # what starts Structurizr Local to arrange views (an Arranger); replaced in tests
 
@@ -213,6 +215,8 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
             target = settings.backup_dir or workspace.root / ".techwright" / "backups"
             threading.Thread(target=nightly, args=(workspace.root, hub_file(workspace.root), target, settings.backup_hour, stop),
                              daemon=True, name="backup").start()  # fmt: skip
+            threading.Thread(target=review_reminders, args=(workspace.root, store, people.notifier, settings.reminder_hour,
+                             stop), daemon=True, name="reminders").start()  # fmt: skip
         threading.Thread(target=app.state.arranger.run, args=(stop,), daemon=True, name="c4-arrange").start()
         yield
         await live.stop()  # every live document is written to its file

@@ -190,7 +190,7 @@ def _vale_command(args: argparse.Namespace, linter: DocLinter) -> int:
         return 0
     runner = linter.vale_runner(base)
     if args.check_engines:
-        print("builtin: available (DOC001 to DOC014)")
+        print("builtin: available (DOC001 to DOC017)")
         if runner is None:
             print("vale: not used (off, or not installed)")
             print(f"  {vale.INSTALL_HELP}")

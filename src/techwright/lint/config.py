@@ -53,6 +53,9 @@ RULE_UNCLOSED_FENCE = "DOC011"
 RULE_REQUIRED_SECTION = "DOC012"
 RULE_TERMINOLOGY = "DOC013"
 RULE_WIKI = "DOC014"  # a wiki link that could mean more than one page, or a misspelt directive
+RULE_CONTROL = "DOC015"  # document control: a field a controlled page needs is missing or not valid
+RULE_REVIEW_DUE = "DOC016"  # document control: the page's review_due date has passed
+RULE_REGISTER = "DOC017"  # document control: a document number not in doc-numbers.yml, or on two pages
 ACRONYM_SCOPES = ("file", "document")
 DEFAULT_ACRONYM_SUGGESTION = "Define it on first use, for example 'Full Name ({acronym})'."
 # See techwright.c4.check. C4005 is a [[c4:Identifier]] link to an element no workspace of the project defines.
@@ -99,6 +102,9 @@ class LintConfig:
             RULE_UNCLOSED_FENCE: "error",
             RULE_REQUIRED_SECTION: "warning",
             RULE_TERMINOLOGY: "info",
+            RULE_CONTROL: "warning",
+            RULE_REVIEW_DUE: "warning",
+            RULE_REGISTER: "warning",
             **C4_RULES,
         }  # fmt: skip
     )
@@ -108,6 +114,7 @@ class LintConfig:
     root: Path = field(default_factory=Path.cwd)  # the project folder: where the managed Vale folder lives
     documents: dict[str, list[Path]] = field(default_factory=dict)  # document id -> its source files, in order
     generated: frozenset[Path] = frozenset()  # files content generators write: not missing before they run
+    control: dict[Path, str] = field(default_factory=dict)  # folder -> none, light or controlled; the deepest wins
     posters: frozenset[Path] = (
         frozenset()
     )  # poster sources: their prose is linted, but not by the document structure rules

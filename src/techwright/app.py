@@ -33,6 +33,7 @@ from .generators.cli import run_generate
 from .import_cli import run_import
 from .init import run_init
 from .new import run_new
+from .register_cli import run_register
 from .diagram_cli import run_diagram
 from .icons_cli import run_icons
 from .poster_cli import run_poster
@@ -48,6 +49,7 @@ logger = logging.getLogger(__name__)
 _DELEGATES = {
     "init": ("Start a documentation project: techwright.yml, a first document and more", run_init),
     "new": ("Start a document here in the legacy format, with the next number from doc-numbers.yml", run_new),
+    "register": ("List the numbered documents and check them against doc-numbers.yml", run_register),
     "docx": ("Convert Markdown to Word (.docx)", run_docx),
     "slides": ("Convert Markdown to PowerPoint (.pptx)", run_slides),
     "lint": ("Check the writing, structure and links of Markdown", run_lint),

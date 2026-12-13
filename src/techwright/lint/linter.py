@@ -8,7 +8,7 @@ from pathlib import Path
 
 from collections.abc import Callable
 
-from techwright import directives, query, wiki
+from techwright import control, directives, query, wiki
 from techwright.runtime import Runtime
 from techwright.errors import ConversionError, EnvironmentProblem
 from techwright.files import MARKDOWN_SUFFIXES, find_markdown
@@ -16,9 +16,9 @@ from techwright.markdown import ParseError, parse
 
 from . import archt, bpmn, rules, structure, vale
 from .config import (
-    RULE_ACRONYM, RULE_BROKEN_LINK, RULE_C4_LINK, RULE_DIRECTIVE, RULE_DUPLICATE_HEADING, RULE_GLOSSARY, RULE_HEADING_JUMP,
-    RULE_HEADING_LENGTH, RULE_IMAGE_ALT, RULE_REDUNDANT, RULE_REQUIRED_SECTION, RULE_SENTENCE_LENGTH, RULE_TERMINOLOGY,
-    RULE_UNCLOSED_FENCE, RULE_WIKI, LintConfig,
+    RULE_ACRONYM, RULE_BROKEN_LINK, RULE_C4_LINK, RULE_CONTROL, RULE_DIRECTIVE, RULE_DUPLICATE_HEADING, RULE_GLOSSARY,
+    RULE_HEADING_JUMP, RULE_HEADING_LENGTH, RULE_IMAGE_ALT, RULE_REDUNDANT, RULE_REGISTER, RULE_REQUIRED_SECTION,
+    RULE_REVIEW_DUE, RULE_SENTENCE_LENGTH, RULE_TERMINOLOGY, RULE_UNCLOSED_FENCE, RULE_WIKI, LintConfig,
 )  # fmt: skip
 from .mdlint import run_markdownlint
 from .model import FileResult, LintIssue, LintReport
@@ -111,6 +111,7 @@ class DocLinter:
                 for line, message in query.problems(text)
             ]  # a ```query fence is read like a directive
         issues += self._wiki_links(text, file)
+        issues += self._control(text, file)
         if file.resolve() not in self.config.posters:  # captions and the like are document conventions, not a poster's
             issues += structure.check_file(file, text, self.config.structure)
         return sorted(issues, key=lambda issue: (issue.line, issue.rule))
@@ -128,6 +129,61 @@ class DocLinter:
             if rule not in self.config.disabled_rules:
                 issues.append(self._graded(LintIssue(file, line, rule, "Link", message)))
         return issues
+
+    def _control(self, text: str, file: Path) -> list[LintIssue]:
+        """Document control (DOC015, DOC016): the fields a page of a light or controlled space needs."""
+        level = control.level_of(file, self.config.control) if self.config.control else "none"
+        if level == "none" or file.resolve() in self.config.generated:
+            return []
+        issues = []
+        for finding in control.check_page(control.read(file, text), level):
+            rule = RULE_REVIEW_DUE if finding.kind == "overdue" else RULE_CONTROL
+            if rule not in self.config.disabled_rules:
+                issues.append(self._graded(LintIssue(file, finding.line, rule, "Control", finding.message)))
+        return issues
+
+    def _register(self, report: LintReport) -> None:
+        """DOC017: a document number that doc-numbers.yml does not list, or that two controlled pages use."""
+        from techwright import new
+
+        if RULE_REGISTER in self.config.disabled_rules or not self.config.control:
+            return
+        by_number: dict[str, list[control.Page]] = {}
+        for result in report.results:
+            file = result.file
+            if result.error or file.resolve() in self.config.generated:
+                continue
+            if control.level_of(file, self.config.control) == "none":
+                continue
+            try:
+                page = control.read(file)
+            except (OSError, UnicodeDecodeError):
+                continue
+            if page.number and not page.opted_out:
+                by_number.setdefault(page.number, []).append(page)
+        registers: dict[Path, set[str] | None] = {}
+        issues = []
+        for number, held in by_number.items():
+            for page in held:
+                line = page.places.get("document_number", 1)
+                others = [p.path for p in held if p is not page]
+                if others:
+                    names = ", ".join(os.path.relpath(o, page.path.parent) for o in others)
+                    issues.append(LintIssue(page.path, line, RULE_REGISTER, "Control",
+                                            f"Document number {number} is also used by {names}", "error"))  # fmt: skip
+                root = new.find_root(page.path.parent)
+                if root not in registers:
+                    try:
+                        found = new.load_register(root) if (root / new.REGISTER).is_file() else None
+                    except new.NewError:
+                        found = None
+                    registers[root] = {e.number for e in found.entries or []} if found else None
+                listed = registers[root]
+                if listed is not None and number not in listed:
+                    issues.append(self._graded(LintIssue(page.path, line, RULE_REGISTER, "Control",
+                                                         f"Document number {number} is not in {new.REGISTER}: run "
+                                                         "`techwright register --add`")))  # fmt: skip
+        report.add(issues)  # a clash is always an error: two documents cannot share a number
 
     @property
     def _acronyms_by_document(self) -> bool:
@@ -244,6 +300,7 @@ class DocLinter:
         report = LintReport([self.lint_file(path) for path in dict.fromkeys(files)])
         folders = [target if target.is_dir() else target.parent for target in resolved]
         self._whole_document_rules(report)
+        self._register(report)
         self._document_acronyms(report)
         self._required_sections(report)
         self._terminology(report)

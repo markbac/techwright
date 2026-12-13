@@ -25,16 +25,21 @@ class Metadata:
     date: str | None = None
     version: str | None = None
     status: str | None = None
-    document_id: str | None = None
+    document_number: str | None = None
     keywords: str | None = None
     extra: dict[str, Any] = field(default_factory=dict)
 
 
 _ALIASES = {
-    "id": "document_id", "document-id": "document_id", "document_number": "document_id",
-    "document-number": "document_id", "tags": "keywords",
+    "id": "document_number", "document_id": "document_number", "document-id": "document_number",
+    "document-number": "document_number", "tags": "keywords",
 }  # fmt: skip
-_STANDARD = {"title", "subtitle", "author", "date", "version", "status", "document_id", "keywords"}
+_STANDARD = {"title", "subtitle", "author", "date", "version", "status", "document_number", "keywords"}
+
+# Document control (see techwright.control): the fields it reads, kept in ``Metadata.extra`` so a
+# document's custom properties (classification, say) reach its outputs as before.
+CONTROL_FIELDS = ("owner", "approvers", "classification", "review_due", "supersedes", "superseded_by", "applies_to")
+STATUSES = ("Draft", "In review", "Approved", "Superseded", "Withdrawn")
 
 
 def _text(value: Any) -> str | None:
