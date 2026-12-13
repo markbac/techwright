@@ -127,12 +127,30 @@ document.addEventListener("keydown", (event) => {
 const state = {
   projects: [], trees: {}, open: new Set(store.get("open", [])), selected: null,
   docs: new Map(), active: null, // open files: path -> { path, text, saved, editorDoc, modified }
+  pages: new Map(), spaces: new Map(), // the wiki's pages (status chips) and the spaces of open projects (colours)
 };
 
 async function loadProjects() {
   state.projects = await api("GET", "/api/projects");
-  await Promise.all(state.projects.filter((p) => state.open.has(p.name)).map((p) => loadTree(p.name, false)));
+  await Promise.all([...state.projects.filter((p) => state.open.has(p.name)).map((p) => loadTree(p.name, false)), loadPages()]);
   renderTree();
+}
+
+/** The pages' status and version, and each open project's spaces, for the chips and colours of the tree. */
+async function loadPages() {
+  const [pages] = await Promise.all([api("GET", "/api/pages").catch(() => []),
+    ...state.projects.filter((p) => state.open.has(p.name)).map((p) => loadSpaces(p.name))]);
+  state.pages = new Map(pages.map((p) => [p.path, p]));
+}
+async function loadSpaces(project) {
+  const found = await api("GET", "/api/overview" + q({ project })).catch(() => null);
+  if (!found) return;
+  for (const space of found.spaces) {
+    if (space.folder === project && !space.blueprint) continue;
+    state.spaces.set(space.folder, { ...space, colour: spaceColour(space.folder) });
+  }
+  state.overview = state.overview || {};
+  state.overview[project] = found;
 }
 
 async function loadTree(project, render = true) {
@@ -150,7 +168,7 @@ async function refreshProject(path) {
 function toggle(path) {
   if (state.open.has(path)) state.open.delete(path); else state.open.add(path);
   store.set("open", [...state.open]);
-  if (!path.includes("/") && state.open.has(path) && !state.trees[path]) return loadTree(path);
+  if (!path.includes("/") && state.open.has(path) && !state.trees[path]) return loadSpaces(path).then(() => loadTree(path));
   renderTree();
 }
 
@@ -182,31 +200,89 @@ function childList(children) {
   return box;
 }
 
+// One SVG icon set, drawn with the current colour; a file's kind gives the colour (app.css .k-*)
+const ICONS = {
+  page: "M4 1.5h5.5L13 5v9.5H4zM9.5 1.5V5H13M6 8h5M6 10.5h5",
+  folder: "M1.5 3.5h4.5l1.5 1.5h7v8.5h-13z",
+  open: "M1.5 3.5h4.5l1.5 1.5h6v2M1.5 13.5l2-6.5h12l-2 6.5z",
+  project: "M2.5 2.5h4.5a2 2 0 0 1 1 .5 2 2 0 0 1 1-.5h4.5v10H9a1 1 0 0 0-1 1 1 1 0 0 0-1-1H2.5zM8 3v10.5",
+  change: "M5 2.5v8M5 13.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM11 5.5a1.5 1.5 0 1 0 0-3 1.5 1.5 0 0 0 0 3zM11 5.5c0 4-6 3-6 5",
+  image: "M2 3h12v10H2zM2 11l3.5-3.5L8 10l2-2 4 4M10.5 6.5h.01",
+  deck: "M1.5 2.5h13v8.5h-13zM8 11v3M5.5 14h5M4 8l2.5-2.5L8.5 7.5 12 4.5",
+  poster: "M3 1.5h10v13H3zM5 4h6v4H5zM5 10h6M5 12h4",
+  model: "M2 2.5h5v4H2zM9 9.5h5v4H9zM4.5 6.5v5.5H9M11.5 9.5V4.5H7",
+  config: "M8 5.5a2.5 2.5 0 1 0 0 5 2.5 2.5 0 0 0 0-5zM8 1.5v2M8 12.5v2M1.5 8h2M12.5 8h2M3.4 3.4l1.4 1.4M11.2 11.2l1.4 1.4M3.4 12.6l1.4-1.4M11.2 4.8l1.4-1.4",
+  pdf: "M4 1.5h5.5L13 5v9.5H4zM9.5 1.5V5H13M5.5 11.5h5",
+  word: "M4 1.5h5.5L13 5v9.5H4zM6 8l1 4 1-3 1 3 1-4",
+  file: "M4 1.5h5.5L13 5v9.5H4zM9.5 1.5V5H13",
+  tutorial: "M1.5 5.5 8 2.5l6.5 3L8 8.5zM4 7v3.5c2 1.5 6 1.5 8 0V7",
+  howto: "M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3",
+  reference: "M3 1.5h8.5l1.5 1.5v11.5H3zM5.5 5h5M5.5 7.5h5M5.5 10h5",
+  explanation: "M8 1.5a4.5 4.5 0 0 0-2.5 8.2V11.5h5V9.7A4.5 4.5 0 0 0 8 1.5zM6 14h4",
+};
+function svgIcon(name) {
+  const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  svg.setAttribute("viewBox", "0 0 16 16"); svg.setAttribute("class", "svg-ico"); svg.setAttribute("aria-hidden", "true");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  path.setAttribute("d", ICONS[name] || ICONS.file);
+  path.setAttribute("fill", "none"); path.setAttribute("stroke", "currentColor"); path.setAttribute("stroke-width", "1.3");
+  path.setAttribute("stroke-linecap", "round"); path.setAttribute("stroke-linejoin", "round");
+  svg.append(path);
+  return svg;
+}
+// A Diátaxis folder by its name, so a space's tutorials, how-to guides, reference and explanation stand out
+const FOLDER_KINDS = { tutorials: "tutorial", "how-to": "howto", howto: "howto", reference: "reference", explanation: "explanation" };
+
 function icon(node, project) {
-  if (node.change) return "🔀";
-  if (project) return "📘";
-  if (node.type === "dir") return state.open.has(node.path) ? "📂" : "📁";
-  if (isMarkdown(node.path)) return "📝";
-  if (isImage(node.path)) return "🖼️";
-  if (/\.(docx|dotx)$/i.test(node.path)) return "📄";
-  if (/\.(pptx|potx)$/i.test(node.path)) return "📊";
-  if (/\.pdf$/i.test(node.path)) return "📕";
-  if (/\.html?$/i.test(node.path)) return "🌐";
-  if (/\.ya?ml$/i.test(node.path)) return "⚙️";
-  if (/\.zip$/i.test(node.path)) return "🗜️";
-  return "📃";
+  if (node.change) return "change";
+  if (project) return "project";
+  if (node.type === "dir") return FOLDER_KINDS[node.name.toLowerCase()] || (state.open.has(node.path) ? "open" : "folder");
+  const path = node.path;
+  if (isMarkdown(path)) return /slides|deck/i.test(baseName(path)) ? "deck" : /poster/i.test(path) ? "poster" : "page";
+  if (isModel(path)) return "model";
+  if (isImage(path)) return "image";
+  if (/\.(docx|dotx)$/i.test(path)) return "word";
+  if (/\.(pptx|potx)$/i.test(path)) return "deck";
+  if (/\.pdf$/i.test(path)) return "pdf";
+  if (/\.ya?ml$/i.test(path)) return "config";
+  return "file";
+}
+const ICON_CLASS = { open: "folder", folder: "folder", howto: "howto" };
+
+// A page's status as a chip: Draft, In review, Approved v1.0.0; nothing for a page without one
+function statusChip(path) {
+  const page = state.pages.get(path);
+  if (!page || !page.status) return null;
+  const s = page.status.toLowerCase();
+  const kind = /approved|released|issued/.test(s) ? "approved" : /review/.test(s) ? "review" : /stub/.test(s) ? "stub" : "draft";
+  const text = kind === "approved" && page.version ? `${page.status} v${page.version}` : kind === "review" ? "In review" : page.status;
+  return el("span", { class: "chip " + kind, title: (page.number ? page.number + ": " : "") + page.title }, text);
+}
+// The colour of each space, from its folder: the same space has the same colour everywhere
+const SPACE_COLOURS = ["#4f46e5", "#0d9488", "#db2777", "#ea580c", "#16a34a", "#7c3aed", "#0284c7", "#ca8a04"];
+function spaceColour(folder) {
+  let h = 0;
+  for (const c of folder) h = (h * 31 + c.charCodeAt(0)) >>> 0;
+  return SPACE_COLOURS[h % SPACE_COLOURS.length];
 }
 
 function nodeRow(node, open, project, config) {
   const doc = state.docs.get(node.path);
+  const space = node.type === "dir" ? state.spaces.get(node.path) : null;
+  const kind = icon(node, project);
+  const info = project ? state.projects.find((p) => p.name === node.path) : null;
   const row = el("div", {
-    class: "node" + (project ? " project" : "") + (state.selected === node.path ? " selected" : "") + (doc && doc.dirty ? " dirty" : ""),
+    class: "node" + (project ? " project" : "") + (space ? " space" : "") + (state.selected === node.path ? " selected" : "") + (doc && doc.dirty ? " dirty" : ""),
     draggable: project ? "false" : "true", "data-path": node.path, "data-type": node.type, title: node.path,
+    style: space ? `--space: ${space.colour}` : null,
   },
     el("span", { class: "twist" }, node.type === "dir" ? (open ? "▾" : "▸") : ""),
-    el("span", { class: "ico" }, icon(node, project)),
+    el("span", { class: "ico k-" + (ICON_CLASS[kind] || kind) }, svgIcon(kind)),
     el("span", { class: "name" }, node.name),
-    node.change ? el("span", { class: "tag", title: "A change: the branch " + node.change.branch }, "change") : null,
+    space && space.blueprint ? el("span", { class: "bp", title: `A space with the ${space.blueprint.title} blueprint` }, space.blueprint.title) : null,
+    node.type === "file" ? statusChip(node.path) : null,
+    node.change ? el("span", { class: "chip branch", title: "A change: the branch " + node.change.branch }, "change") : null,
+    info && info.branch && !node.change ? el("span", { class: "chip branch", title: (info.remote ? "On GitHub or another remote. " : "Only here: no remote. ") + "The branch " + info.branch }, (info.remote ? "⇅ " : "") + info.branch) : null,
     config ? el("span", { class: "tag", title: "Has a techwright.yml: builds as a whole" }, "yml") : null,
     el("span", { class: "more", title: "Actions", onclick: (e) => { e.stopPropagation(); contextMenu(e, node, project); } }, "⋯"),
   );
@@ -364,6 +440,7 @@ async function contextMenu(event, node, project) {
         { text: "Export as one PDF", run: () => exportPdf(path) },
         { text: "Check (no build)", run: () => runJob("/api/check", { path }) }, "-");
     }
+    items.unshift({ text: "Project home", run: () => openHome(path) }, "-");
     items.push({ text: "Lint the project", run: () => lint(path) }, "-", { label: "Git" },
       node.change ? { text: "Close the change…", run: () => closeChange(path) } : { text: "Start a change…", run: () => startChange(path) },
       ...(node.change ? [{ text: "Request review…", run: () => requestReview(path) }] : []),
@@ -564,9 +641,11 @@ function showActive() {
   $("#editor-bar").hidden = !doc;
   const viewer = $("#viewer");
   viewer.hidden = true; wrapper.hidden = true;
+  if (typeof activeChanged === "function") activeChanged();  // ui.js: the breadcrumbs, status bar and Changes tab
   if (!doc) { stopPreview(); return; }
   $("#file-path").textContent = doc.path;
   const markdown = isMarkdown(doc.path) && doc.kind === "text";
+  host.classList.toggle("prose", markdown && store.get("prose", true));
   const model = isModel(doc.path) && doc.kind === "text";  // a Structurizr workspace: its views are the preview
   $("#preview-kind").disabled = !markdown && !model;
   for (const option of $("#preview-kind").options) option.hidden = option.value !== "" && (option.value === "c4") !== model;
@@ -637,6 +716,7 @@ function edited() {
 
 function updateSaveState() {
   const doc = state.docs.get(state.active), box = $("#save-state");
+  if (typeof renderStatus === "function") renderStatus();  // ui.js: the status bar says it too
   if (!doc || doc.kind !== "text") { box.textContent = ""; return; }
   box.className = "save-state" + (doc.error ? " error" : doc.dirty ? " unsaved" : "");
   if (doc.live) {
@@ -953,18 +1033,37 @@ function showLint(report, job) {
     issue.suggestion ? el("div", { class: "hint" }, "→ " + issue.suggestion) : null,
     el("div", { class: "where" }, `${issue.path || issue.file}:${issue.line}${issue.column ? ":" + issue.column : ""} · ${issue.rule}`))),
     ...(report.errors || []).map((e) => el("div", { class: "issue" }, el("span", { class: "sev error" }, "failed"), `${e.path || e.file}: ${e.message}`)));
+  const serious = (summary.error || 0) + (summary.warning || 0);
+  $("#count-check").hidden = !serious; $("#count-check").textContent = serious;
   if (!issues.length && !(report.errors || []).length) $("#lint-list").append(el("div", { class: "lint-summary" }, "No issues. ✓"));
   showSide("lint");
 }
 
 // --- layout ----------------------------------------------------------------------------------
 
+// The right-hand pane's four groups and Help, each with the tabs it holds; the first is opened with the group
+const SIDE_GROUPS = { preview: ["preview"], check: ["lint", "links", "jobs"], changes: ["changes", "history", "review"],
+  find: ["search", "tasks"], help: ["help"] };
+const groupOf = (name) => Object.keys(SIDE_GROUPS).find((g) => SIDE_GROUPS[g].includes(name)) || "preview";
 function showSide(name) {
-  document.querySelectorAll(".side-tabs button").forEach((b) => b.classList.toggle("active", b.dataset.side === name));
+  if (!document.querySelector(`.side-body[data-body="${name}"]`)) name = "preview";
+  const group = groupOf(name);
+  document.querySelectorAll(".side-groups button").forEach((b) => b.classList.toggle("active", b.dataset.group === group));
+  document.querySelectorAll(".side-tabs button").forEach((b) => {
+    b.hidden = !SIDE_GROUPS[group].includes(b.dataset.side);
+    b.classList.toggle("active", b.dataset.side === name);
+  });
+  $(".side-tabs").classList.toggle("single", SIDE_GROUPS[group].length < 2);
   document.querySelectorAll(".side-body").forEach((b) => (b.hidden = b.dataset.body !== name));
   store.set("side", name);
+  store.set("side:" + group, name);
 }
 document.querySelectorAll(".side-tabs button").forEach((b) => b.addEventListener("click", () => showSide(b.dataset.side)));
+document.querySelectorAll(".side-groups button").forEach((b) => b.addEventListener("click", () => {
+  const name = store.get("side:" + b.dataset.group, SIDE_GROUPS[b.dataset.group][0]);
+  showSide(name);
+  document.querySelector(`.side-tabs button[data-side="${name}"]`).click();  // fills it, as a click on the tab does
+}));
 $("#jobs-badge").addEventListener("click", () => { showSide("jobs"); showView("side"); });
 
 // On a phone one pane shows at a time, chosen in the bar at the bottom
@@ -1031,6 +1130,7 @@ $("#refresh").addEventListener("click", () => loadProjects().catch(fail));
     for (const path of store.get("tabs", [])) { try { await openFile(path); } catch { /* gone */ } }
     const active = store.get("active", null);
     if (active && state.docs.has(active)) await openFile(active);
+    if (!state.active) showActive();  // the first run, or the last project's home page
   } catch (error) { fail(error); }
   pollJobs(true);
 })();

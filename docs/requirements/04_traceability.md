@@ -87,6 +87,7 @@ The issues of the repository, as reviewed on 18 October 2026, and the requiremen
 | #246 | Hub phase 5: document control: review, approval, semantic versions, frozen releases and the library | FR-239 to FR-251 | Done |
 | #247 | Hub phase 6: GitHub Actions: reusable docs workflows, the images on the GitHub Container Registry, webhooks and releases | FR-252 to FR-261 | Done |
 | #249 | Hub phase 7: techwright's own docs as spaces: the user guide in Diátaxis, the architecture in arc42, the requirements, all under document control | FR-262 to FR-268 | Done |
+| #264 | techwright web: a clearer, more colourful page, with Git on view and help built in | FR-269 | Open: phase A is done; phase B (a writing toolbar, lint as you type, a phone layout) is to come |
 
 ## Closed issues
 

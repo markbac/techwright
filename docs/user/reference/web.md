@@ -105,6 +105,24 @@ The bell at the top shows notifications: a role given or taken away, a build or 
 
 Notifications can also reach your phone through [ntfy](https://ntfy.sh). Install the ntfy app, subscribe to a topic of your own that is hard to guess, and enter the same topic under **Account**. The server sends to `https://ntfy.sh` unless it is started with `--ntfy-url` and the address of an ntfy server of your own. With `--url` set to the page's address, a notification opens the page when tapped.
 
+## Finding your way
+
+The page has five parts: the header, the explorer on the left, the editor, the pane on the right and the status bar.
+
+- **The header** shows where you are, as breadcrumbs: the project, its folders and the file. Choose the project for its home page, or a folder to show it in the explorer. **Library** lists the approved versions of controlled documents. **?** opens this guide.
+- **Find anything** (Ctrl+K) finds a page by its title or path, and runs a command by its name, such as `preview`, `sync`, `approve` or `convert`.
+- **The explorer** lists the projects and their files. Each space has a colour of its own and the name of its blueprint, such as Diátaxis or arc42. A page shows its status, such as Draft, In review or Approved with its version. A project shows its branch, with ⇅ when it has a remote. Right-click anything, or choose its **⋯**, for what you can do with it.
+- **The pane on the right** has five groups. **Preview** shows the file as it builds. **Check** has lint, the links to a page and the jobs. **Changes** has the edited files, the history and the review. **Find** has search and tasks, and **Help** is this guide. A count on a group says how many issues or edited files it has. Alt+1 to Alt+5 open the groups.
+- **The status bar** shows the branch, whether the file is saved and when the project was last committed, and **Sync**. Sync commits what is waiting, brings in others' changes and sends yours. It shows ↓ for commits to bring in and ↑ for commits to send.
+
+With no file open, the editor shows the project's **home page**. It has the project's spaces with their pages by status, and its recent commits and open changes. It also lists the pages whose review is overdue and the tasks due this week. Choose **Project home** on a project's menu to open it. On a first run, it offers to clone a repository, make a project, add the examples or read this guide.
+
+Markdown is written in a proportional font, with headings at their size. Code, front matter and tables stay monospaced. Find anything's **Prose font on or off** turns it off.
+
+Each dialog has **? Help**, which opens the guide's page on what it does. Press **?** outside the editor, or choose **Shortcuts** in the status bar, for the keyboard shortcuts. F1 opens the guide.
+
+The guide is the `docs/user` folder of the techwright the server runs, so it matches its version and needs no network. A server installed without the examples has no guide in the page.
+
 ## The editor
 
 The editor is CodeMirror 6, built into the package with techwright's own Markdown, so the page needs nothing from the internet:
@@ -153,11 +171,11 @@ Every project is a Git repository. A project cloned from a remote is one already
 
 A file you cannot change live is saved by the page as you type. About two minutes after the last edit in a project, or when you leave the page, the files edited there are committed. Only those files are committed, so code and anything changed by other means are left alone. The person who edited most is the commit's author, and the others are named with `Co-authored-by:`. Each commit is then pushed. History is never rewritten.
 
-To mark a point in the history, choose **Save with message** on the project's menu. It commits everything changed so far, with your message, as a checkpoint.
+To mark a point in the history, choose **Save with message** on the project's menu or in the **Changes** tab. It commits everything changed so far, with your message, as a checkpoint.
 
 ### Changes
 
-A change is a branch of its own, `docs/<space>/<change>`, for work that should be reviewed before it reaches the main branch. Choose **Start a change** on a project's menu and give it a name, such as `pump limits`.
+A change is a branch of its own, `docs/<space>/<change>`, for work that should be reviewed before it reaches the main branch. Choose **Start a change** on a project's menu, or in the **Changes** tab, and give it a name, such as `pump limits`.
 
 The change shows under the project, and everyone who opens it edits the same files: the project's main branch is left as it is. Close a change from its menu when it is done. Its commits stay on its branch, to merge with a pull request.
 
