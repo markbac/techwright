@@ -48,11 +48,11 @@ code { font-family: var(--mono); font-size: .92em; background: var(--panel-2); p
 .top button.ghost, .top a.ghost { color: #e0e7ff; text-decoration: none; padding: 4px 10px; border-radius: 6px; }
 .top button.ghost:hover, .top a.ghost:hover { background: rgba(255, 255, 255, .14); color: #fff; }
 .top .count { background: #fff; color: var(--head-1); }
+.logo { width: 24px; height: 24px; display: block; flex: none; border-radius: 6px; }
+.top .logo { box-shadow: 0 0 0 1px rgba(255, 255, 255, .35); }
+.login h1 .logo { width: 32px; height: 32px; }
 .brand { display: flex; align-items: center; gap: 8px; font-weight: 700; font-size: 15px; letter-spacing: .01em; }
 .brand .brand-version { font-size: 11px; font-weight: 500; color: #c7d2fe; }
-.logo { width: 22px; height: 22px; border-radius: 6px; background: #fff; position: relative; }
-.logo::after { background: var(--head-2) !important; }
-.logo::after { content: ""; position: absolute; left: 6px; top: 4px; width: 8px; height: 12px; background: #fff; border-radius: 1px; }
 .count { display: inline-block; min-width: 18px; padding: 0 5px; border-radius: 9px; background: var(--accent); color: #fff; font-size: 12px; text-align: center; }
 
 .layout { flex: 1; display: grid; grid-template-columns: var(--w-sidebar, 280px) 5px 1fr 5px var(--w-side, 42%); grid-template-rows: minmax(0, 1fr); min-height: 0; }

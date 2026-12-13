@@ -1,3 +1,5 @@
+<img src="src/techwright/web/static/logo.svg" alt="" width="72" align="right">
+
 # techwright: Markdown technical documentation tools
 
 ![License](https://img.shields.io/badge/license-MIT-blue.svg)

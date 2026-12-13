@@ -136,3 +136,8 @@ def test_the_page_has_the_redesigns_parts():
     ):
         assert part in page
     assert "--accent: #4f46e5" in (static / "app.css").read_text(encoding="utf-8")  # indigo
+    logo = (static / "logo.svg").read_text(encoding="utf-8")
+    assert logo.startswith("<svg") and "#4f46e5" in logo
+    for name in ("index.html", "login.html", "library.html", "capture.html"):  # the logo, and as the tab's icon
+        html = (static / name).read_text(encoding="utf-8")
+        assert 'href="/static/logo.svg"' in html and 'class="logo" src="/static/logo.svg"' in html
