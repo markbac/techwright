@@ -559,8 +559,10 @@ def test_a_documents_properties_go_in_the_front_matter_of_its_first_page():
     from techwright.markdown import Metadata
     from techwright.site.pages import page_meta
 
-    meta = Metadata(title="Guide", version="1.2", status="Draft", document_id="DOC-7", extra={"description": "How to"})
-    assert page_meta(meta) == {"description": "How to", "document_id": "DOC-7", "version": "1.2", "status": "Draft"}
+    meta = Metadata(
+        title="Guide", version="1.2", status="Draft", document_number="DOC-7", extra={"description": "How to"}
+    )
+    assert page_meta(meta) == {"description": "How to", "document_number": "DOC-7", "version": "1.2", "status": "Draft"}
 
 
 @needs_sh

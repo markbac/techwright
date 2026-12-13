@@ -71,7 +71,7 @@ def _metadata_file(metadata: Metadata, fmt: str, markdown: str) -> dict[str, Any
         "date": metadata.date,
         "version": metadata.version,
         "status": metadata.status,
-        "document-number": metadata.document_id,
+        "document-number": metadata.document_number,
         "keywords": metadata.keywords,
     }
     for key, value in metadata.extra.items():

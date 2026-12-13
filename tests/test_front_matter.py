@@ -28,7 +28,7 @@ def test_the_standard_keys_are_read_as_text():
 
 def test_aliases_map_to_the_standard_keys():
     result = meta("---\nid: X-1\ntags: [a, b]\nTitle: Cased\n---\n")
-    assert (result.document_id, result.keywords, result.title) == ("X-1", "a, b", "Cased")
+    assert (result.document_number, result.keywords, result.title) == ("X-1", "a, b", "Cased")
 
 
 @pytest.mark.parametrize(

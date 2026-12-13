@@ -144,6 +144,9 @@ content:
       output: build/generated/events-api.md
       title: Event API
       html: build/api/events-api.html                 # an AsyncAPI page
+    - type: register                                  # the numbered procedures, checked against doc-numbers.yml
+      source: docs/procedures
+      output: docs/procedures/register.md
 
 # Mermaid settings for every Mermaid diagram: documents, the site and the posters. A diagram's own
 # front matter wins, key by key.
@@ -264,3 +267,6 @@ spaces:
   requirements:                        # one page per requirement, traced to the C4 model and the tests
     path: docs/requirements
     blueprint: requirements
+  procedures:                          # document control: owners, status and review dates checked by lint
+    path: docs/procedures
+    control: light

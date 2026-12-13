@@ -1,0 +1,10 @@
+# Document numbers given out by `techwright new`. Commit this file with the new document, so the
+# next number cannot be taken twice. A number is [prefix-][type-]NNN, one counter for every type.
+prefix: SN
+documents:
+- number: SN-PR-001
+  title: Replace the battery
+  file: docs/procedures/replace-battery.md
+- number: SN-PR-002
+  title: Commission a node
+  file: docs/procedures/commission-node.md

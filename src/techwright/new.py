@@ -343,8 +343,8 @@ def _existing_markdown(path: Path) -> ExistingMarkdown:
         meta = read_front_matter(front, path)
     except (UnicodeDecodeError, ConversionError) as exc:
         raise NewError(f"Cannot read {path}: {exc}") from exc
-    if meta.document_id:
-        raise NewError(f"{path.name} already has the document number {meta.document_id} in its front matter")
+    if meta.document_number:
+        raise NewError(f"{path.name} already has the document number {meta.document_number} in its front matter")
 
     def extra(key: str) -> str:
         return str(meta.extra.get(key) or "").strip()

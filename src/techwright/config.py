@@ -139,7 +139,7 @@ class DocumentConfig:
             date=_text(meta.get("date")),
             version=_text(meta.get("version")),
             status=_text(meta.get("status")),
-            document_id=_text(meta.get("document_number")),
+            document_number=_text(meta.get("document_number")),
             keywords=_text(meta.get("keywords")),
             extra=extra,
         )
@@ -218,6 +218,7 @@ class SpaceConfig:
     path: Path
     roles: dict[str, list[str]] = field(default_factory=dict)  # role: the logins that have it
     blueprint: str | None = None  # the name or path of its blueprint
+    control: str | None = None  # document control: none, light or controlled (see techwright.control)
 
 
 @dataclass
@@ -343,12 +344,28 @@ def _apply_blueprints(config: ProjectConfig, own: str | None) -> None:
     config.lint.generated = frozenset(spec.output.resolve() for spec in config.generators)
 
 
+def _control(data: dict, where: str) -> str | None:
+    from .control import LEVELS
+
+    level = _typed(data, "control", str, where)
+    if level is not None and level not in LEVELS:
+        raise ConfigError(f"{where}: control must be one of {', '.join(LEVELS)}, not {level!r}")
+    return level
+
+
+def _apply_control(config: ProjectConfig, own: str | None) -> None:
+    """The document control of the project's folder and of each space that sets it: for lint, the deepest wins."""
+    levels = {config.root.resolve(): own} if own else {}
+    levels.update({space.path: space.control for space in config.spaces.values() if space.control})
+    config.lint.control = levels
+
+
 def _parse_space(name: str, raw: Any, root: Path) -> SpaceConfig:
     where = f"spaces.{name}"
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
         raise ConfigError(f"{where}: a space's name is letters, digits, dots, dashes and underscores")
     data = _mapping(raw, where)
-    _only(data, ("path", "roles", "blueprint"), where)
+    _only(data, ("path", "roles", "blueprint", "control"), where)
     path = _path(root, data.get("path"), f"{where}.path")
     if path != root.resolve() and root.resolve() not in path.parents:
         raise ConfigError(f"{where}.path must be a folder of the project")
@@ -358,7 +375,8 @@ def _parse_space(name: str, raw: Any, root: Path) -> SpaceConfig:
         if not isinstance(logins, list) or not all(isinstance(login, str) and login for login in logins):
             raise ConfigError(f"{where}.roles.{role} must be a list of user names")
     blueprint = _typed(data, "blueprint", str, where)
-    return SpaceConfig(name, path, {role: list(logins) for role, logins in roles.items()}, blueprint)
+    roles = {role: list(logins) for role, logins in roles.items()}
+    return SpaceConfig(name, path, roles, blueprint, _control(data, where))
 
 
 # --- checking helpers ----------------------------------------------------------------------------
@@ -417,6 +435,7 @@ def parse_config(data: Any, root: Path) -> ProjectConfig:
             "diagrams",
             "spaces",
             "blueprint",
+            "control",
             *RESERVED_SECTIONS,
         ),
         "the top level",
@@ -460,6 +479,7 @@ def parse_config(data: Any, root: Path) -> ProjectConfig:
     for name, raw in _mapping(top.get("spaces") or {}, "spaces").items():
         config.spaces[str(name)] = _parse_space(str(name), raw, root)
     _apply_blueprints(config, _typed(top, "blueprint", str, "the top level"))
+    _apply_control(config, _control(top, "the top level"))
     reports = _mapping(top.get("reports", {}), "reports")
     _only(reports, ("path",), "reports")
     if "path" in reports:

@@ -155,7 +155,7 @@ def page_meta(metadata) -> dict:
     extra = metadata.extra or {}
     meta = {
         "description": extra.get("description") or metadata.subtitle,
-        "document_id": metadata.document_id,
+        "document_number": metadata.document_number,
         "version": metadata.version,
         "status": metadata.status,
         "author": metadata.author,
