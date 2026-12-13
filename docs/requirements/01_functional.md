@@ -243,4 +243,5 @@ status: Draft
 | FR-265 | In a space under document control, a blueprint's own list of `status` values shall not apply, so a page is checked against document control's statuses only. | Must | Met |
 | FR-266 | A file brought in by `[[INCLUDE:]]` shall leave its own front matter out of the including document, keeping the line numbers of what follows. | Must | Met |
 | FR-267 | A page of `techwright web`, such as `/library`, shall send a person who is signed out to the sign-in page. The API shall answer such a request with status 401. | Must | Met |
+| FR-268 | Lint shall not report an include of a page a generator writes as missing. It shall not check such a page against the structure rules or as prose. The page name of a wiki link shall not be checked as prose, though its text shall. The examples shall have a space for each of the Diátaxis, requirements, arc42 and PARA blueprints. | Must | Met |
 

@@ -13,3 +13,8 @@ deploy/web/.env
 docs/architecture/generated/
 docs/*/coverage.md
 docs/requirements/traceability.md
+examples/docs/*/coverage.md
+examples/docs/requirements/traceability.md
+examples/docs/arc42/generated/
+examples/docs/procedures/register.md
+examples/docs/procedures/replace-battery-history.md

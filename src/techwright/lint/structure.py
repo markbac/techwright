@@ -347,8 +347,11 @@ def _applies(rule: StructureRule, file: Path, page_type: Any) -> bool:
     return rule.page_types is None or str(page_type) in rule.page_types
 
 
-def check_file(file: Path, text: str, rules: list[StructureRule]) -> list[LintIssue]:
-    """Findings of every enabled per-file rule for one file."""
+def check_file(
+    file: Path, text: str, rules: list[StructureRule], generated: frozenset[Path] = frozenset()
+) -> list[LintIssue]:
+    """Findings of every enabled per-file rule for one file. A path in ``generated`` (a page a generator writes) is
+    not missing."""
     meta, places = (
         front_matter(text) if any(r.folder or r.page_types or r.fields or r.field for r in rules) else ({}, {})
     )
@@ -384,7 +387,7 @@ def check_file(file: Path, text: str, rules: list[StructureRule]) -> list[LintIs
                 if _URL.match(target) or target.startswith("#"):
                     continue  # a web address, or an anchor, which cross-file-anchors checks
                 path = unquote(target.split("#", 1)[0].split("?", 1)[0])
-                if path and not (file.parent / path).exists():
+                if path and not (file.parent / path).exists() and (file.parent / path).resolve() not in generated:
                     issues.append(_issue(rule, file, number, rule.message.format(target=path)))
 
     for rule in by_type["balanced-markers"]:

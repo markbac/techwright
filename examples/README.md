@@ -54,6 +54,7 @@ What needs Docker: Word, PowerPoint, PDF and HTML output, every diagram type, dr
 | `templates/doc.css`, `doc_Draft.css` | The stylesheet for HTML output (`techwright`'s own plus company colours), and the red-banner one a `status: Draft` document uses |
 | `templates/make_templates.py` | Regenerates the templates, the logo and `word/design_review.docx` |
 | `architecture/workspace.dsl`, `workspace.json` | The same Structurizr model twice. The JSON needs no Java or Docker |
+| `docs/userdocs`, `docs/requirements`, `docs/arc42`, `docs/notes` | Spaces with the Diátaxis, requirements, arc42 and PARA blueprints |
 | `structure-rules.yaml`, `vale-rules.yml`, `.markdownlint.yaml` | Rule files used by `techwright lint` |
 | `word/design_review.docx` | A Word file to try `techwright import` on |
 
@@ -237,8 +238,20 @@ template. Its index ends with a query: a table of the pages still to finish, kep
 its status, priority and arc42 chapter, and `[[c4:buffer]]`-style links to the elements of
 `architecture/workspace.dsl` that meet it. `techwright generate` writes `docs/requirements/traceability.md`, which
 lists each requirement with its references and the tests that name it (`tests/buffer.feature` names FR-001), and
-the space's index queries the requirements not yet verified. The [Blueprints](../docs/user/reference/blueprints.md)
-chapter of the user guide covers them, and arc42 and Johnny.Decimal too.
+the space's index queries the requirements not yet verified.
+
+`docs/arc42` is the sensor node's architecture with the arc42 blueprint: the twelve chapters, decision records in
+`decisions/`, a glossary in `glossary.yml`, and a C4 model in `model/workspace.dsl`. The model is a copy of
+`architecture/workspace.dsl`, so the space stands on its own, and a test keeps the two the same. `techwright
+generate` writes the context, building-block and deployment views, the decision index and the glossary into
+`generated/`, which the chapters include, and `coverage.md`, which says which chapters are written. The views need
+Docker, because structurizr-cli reads the DSL.
+
+`docs/notes` is a personal space with the PARA blueprint: Alice's projects (with `status:`, `due:` and tasks),
+areas, resources, and a finished project in `archive/`. Its index queries the open projects and their tasks.
+
+The [Blueprints](../docs/user/reference/blueprints.md) chapter of the user guide covers each blueprint, and
+Johnny.Decimal too.
 
 `docs/procedures` is under full document control (`control: controlled`). Each procedure has a number from
 `doc-numbers.yml`, an owner, approvers, a status, a version and a review date, which lint checks. `techwright

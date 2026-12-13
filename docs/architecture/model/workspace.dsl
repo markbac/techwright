@@ -35,11 +35,11 @@ workspace "techwright" "The C4 model of techwright, the Markdown technical docum
                 generators = component "Content generators" "Write Markdown from other sources before the build: glossaries, indexes, traceability, API references, diagram files, commands." "Python, entry points"
                 analysis = component "Analysis" "Counts what documents hold, checks a project without building it, and compares versions by section." "Python, Git"
                 report = component "Build report" "Records the tools, sources, outputs, diagrams and warnings of a build as JSON." "JSON schema"
-                watch = component "Live preview" "With --watch, builds documents, decks and posters again on every save, writes an HTML twin of each document and deck, and serves the pages on 127.0.0.1 with a script that reloads them." "Python, http.server"
+                watch = component "Live preview" "With --watch, builds documents, decks and posters again on every save, and writes an HTML twin of each. Serves the pages on 127.0.0.1 with a script that reloads them." "Python, the standard HTTP server"
             }
             toolImage = container "Tool image" "Every program that is not Python: pandoc, XeLaTeX, PlantUML, Mermaid, Graphviz, the diagram tools, Chromium, structurizr-cli, Vale, markdownlint, MkDocs and Node." "Docker image on Debian 12"
             scienceImage = container "Science image" "Optional: the tool image with the scientific libraries some fences need, such as RDKit, matplotlib and CoolProp. Built the first time a fence needs it." "Docker image on the tool image"
-            vscode = container "VS Code extension" "Starts the live preview (--watch) of the open file with the right command and shows it beside the editor. It draws no block itself." "JavaScript, js-yaml"
+            vscode = container "VS Code extension" "Starts the live preview (--watch) of the open file with the right command and shows it beside the editor. It draws no block itself." "JavaScript, a YAML parser"
             local = container "Structurizr Local" "Shows a workspace in a browser to view it and arrange its views, and draws the pictures for documents." "Docker image structurizr/structurizr"
             web = container "techwright web" "The server: the editor in the browser, live editing, spaces and roles, Git, review, approval, frozen releases and the library." "Python, FastAPI, Yjs" {
                 editor = component "Editor page" "CodeMirror 6 with Yjs, the file tree, preview, wiki, review and library pages, bundled into one file of the package." "JavaScript, esbuild"
@@ -218,7 +218,7 @@ workspace "techwright" "The C4 model of techwright, the Markdown technical docum
         }
         dynamic techwright.web "Approve" "How Approve takes a controlled document from review to a frozen release." {
             approver -> techwright.web.editor "Approves the page, at the suggested version"
-            techwright.web.editor -> techwright.web.control "POST /api/approve"
+            techwright.web.editor -> techwright.web.control "Asks to approve a page"
             techwright.web.control -> techwright.web.githubApp "Merges the pull request"
             techwright.web.control -> techwright.web.changes "Tags the approving commit NUMBER/vX.Y.Z"
             techwright.web.control -> techwright.cli "Builds the frozen files from the tag"

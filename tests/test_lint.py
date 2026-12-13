@@ -58,6 +58,10 @@ class TestGlossary:
     def test_link_text_is_checked_but_not_its_destination(self):
         assert where("[the json guide](https://example.com/json.html)\n") == [(1, "DOC001")]
 
+    def test_a_wiki_link_s_text_is_checked_but_not_its_page_name(self):
+        assert where("See [[json-notes|the JSON notes]] and [[c4:node.json]].\n") == []
+        assert where("See [[notes|the json notes]].\n") == [(1, "DOC001")]
+
     def test_custom_glossary_replaces_the_default_one(self):
         linter = DocLinter(glossary={"CoAP": ["coap"]})
         assert [i.message for i in linter.lint_text("coap and lwm2m\n")] == [
@@ -248,3 +252,12 @@ class TestResultsAndOrdering:
             (18, "DOC002"),
             (18, "DOC002"),
         ]
+
+
+def test_a_page_a_generator_writes_is_not_checked_as_prose(tmp_path):
+    # A traceability page lists every requirement in one line; its sources are checked instead.
+    page = tmp_path / "traceability.md"
+    page.write_text("# Traceability\n\nThe json and the dtls ids.\n", encoding="utf-8")
+    assert DocLinter(engine="builtin").lint_paths([page]).issues  # written by hand, it is checked
+    config = LintConfig(generated=frozenset({page.resolve()}))
+    assert DocLinter(config=config, engine="builtin").lint_paths([page]).issues == []

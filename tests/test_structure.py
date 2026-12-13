@@ -68,6 +68,17 @@ class TestOtherTypes:
         issues = check_file(tmp_path / "a.md", text, rules(rule))
         assert [i.message for i in issues] == ["gone.md", "the re.md"]
 
+    def test_a_page_a_generator_writes_is_not_missing(self, tmp_path):
+        # arc42 chapters include generated/context.md, which `techwright generate` writes later.
+        rule = {
+            "id": "r/include", "type": "path-exists", "severity": "error",
+            "pattern": r"\[\[INCLUDE:\s*([^\]]+?)\s*\]\]", "message": "{target}",
+        }  # fmt: skip
+        text = "[[INCLUDE: generated/context.md]]\n[[INCLUDE: gone.md]]\n"
+        generated = frozenset({(tmp_path / "generated" / "context.md").resolve()})
+        issues = check_file(tmp_path / "a.md", text, rules(rule), generated)
+        assert [i.message for i in issues] == ["gone.md"]
+
     def test_balanced_markers(self):
         rule = {
             "id": "r/if", "type": "balanced-markers", "severity": "error", "open_pattern": r"\[\[IF:[^\]]*\]\]",
