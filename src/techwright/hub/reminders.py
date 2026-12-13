@@ -63,7 +63,7 @@ def scan(root: Path, today: datetime.date | None = None, ahead: int = AHEAD) -> 
     return found
 
 
-def _owner(store: Store, owner: str | None) -> User | None:
+def owner_of(store: Store, owner: str | None) -> User | None:
     if not owner:
         return None
     wanted = owner.strip().lower()
@@ -78,7 +78,7 @@ def remind(root: Path, store: Store, notifier: Notifier, today: datetime.date | 
     today = today or datetime.date.today()
     found = scan(root, today)
     for project, page in found.due:
-        user = _owner(store, page.owner)
+        user = owner_of(store, page.owner)
         if user is None:
             found.unowned.append((project, page))
             continue

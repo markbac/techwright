@@ -87,7 +87,6 @@ def run_web(argv: list[str]) -> int:
         logger.error("techwright web needs its extra packages: pip install -e .[web]")
         return 2
 
-    from ..hub.github import GitHubApp
     from ..hub.store import Store
     from .people import hub_file
 
@@ -102,7 +101,7 @@ def run_web(argv: list[str]) -> int:
         return 2
     settings = Settings(
         root=root, workers=args.workers, timeout=args.timeout, default_role=args.default_role,
-        github=GitHubApp(client_id, secret) if client_id else None, ntfy_url=args.ntfy_url, url=args.url,
+        github=_github_app(client_id, secret) if client_id else None, ntfy_url=args.ntfy_url, url=args.url,
         backup_dir=Path(args.backup_dir).resolve() if args.backup_dir else None, backup_hour=args.backup_hour,
     )  # fmt: skip
     app = create_app(settings)
@@ -230,3 +229,20 @@ def _ask_password() -> str:
         logger.error("The two passwords differ")
         return ""
     return first
+
+
+def _github_app(client_id: str, secret: str):
+    """The server's GitHub App: sign-in with its client id and secret, and, with its id and private key
+    (TECHWRIGHT_WEB_GITHUB_APP_ID and TECHWRIGHT_WEB_GITHUB_PRIVATE_KEY, a .pem file), acting as the App itself,
+    as a ruleset's bypass actor in a source repository whose branch needs reviews."""
+    from ..hub.github import GitHubApp
+
+    app_id = os.environ.get("TECHWRIGHT_WEB_GITHUB_APP_ID")
+    key_file = os.environ.get("TECHWRIGHT_WEB_GITHUB_PRIVATE_KEY")
+    key = ""
+    if key_file:
+        try:
+            key = Path(key_file).read_text(encoding="utf-8")
+        except OSError as exc:
+            logger.warning("The GitHub App's private key %s cannot be read: %s", key_file, exc)
+    return GitHubApp(client_id, secret, app_id=app_id or "", private_key=key)

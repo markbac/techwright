@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Library · techwright</title>
+<link rel="stylesheet" href="/static/app.css">
+<style>
+  body.library { overflow: auto; display: block; }
+  .library main { max-width: 1000px; margin: 0 auto; padding: 16px; }
+  .library h1 { font-size: 20px; margin: 4px 0 12px; }
+  .library input[type=search] { width: 100%; margin-bottom: 12px; }
+  .library .doc { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 10px 14px; margin-bottom: 10px; }
+  .library .doc h2 { font-size: 15px; margin: 0; }
+  .library .doc .meta { color: var(--muted); margin: 2px 0 6px; }
+  .library .closed { color: var(--warn); font-weight: 600; }
+  .library table { border-collapse: collapse; width: 100%; }
+  .library td, .library th { text-align: left; padding: 4px 8px 4px 0; border-top: 1px solid var(--line); vertical-align: top; }
+  .library .files a { margin-right: 10px; white-space: nowrap; }
+  .library code { font: 11px var(--mono); color: var(--muted); }
+  @media (max-width: 640px) { .library .hide-narrow { display: none; } }
+</style>
+</head>
+<body class="library">
+<header class="top">
+  <div class="brand"><span class="logo"></span>techwright library</div>
+  <div class="spacer"></div>
+  <a class="ghost" href="/">Editor</a>
+</header>
+<main>
+  <h1>Approved documents</h1>
+  <p class="muted">Only approved versions are here, with the files frozen when they were approved. Drafts stay in the editor.</p>
+  <input type="search" id="filter" placeholder="Filter by number, title or project" autocomplete="off">
+  <div id="docs"><p class="muted">Reading the library…</p></div>
+</main>
+<script>
+"use strict";
+const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const kb = (n) => (n == null ? "" : n < 1024 * 1024 ? `${Math.max(1, Math.round(n / 1024))} KB` : `${(n / 1048576).toFixed(1)} MB`);
+let docs = [];
+
+function files(doc, v) {
+  if (!v.frozen) return '<span class="muted">not frozen yet</span>';
+  const link = (name) => `/api/library/file?${new URLSearchParams({ project: doc.project, number: doc.number, version: v.version, name })}`;
+  return v.files.map((f) => `<a href="${esc(link(f.name))}" title="SHA-256 ${esc(f.sha256)}">${esc(f.name.split(".").pop().toUpperCase())}</a><span class="muted">${kb(f.size)}</span> `).join("")
+    + (v.sums ? ` <a href="${esc(link("SHA256SUMS"))}">SHA256SUMS</a>` : "")
+    + (v.release_url ? ` <a href="${esc(v.release_url)}" target="_blank" rel="noopener">GitHub</a>` : "");
+}
+
+function render() {
+  const words = document.getElementById("filter").value.toLowerCase().split(/\s+/).filter(Boolean);
+  const shown = docs.filter((d) => words.every((w) => `${d.number} ${d.title} ${d.project}`.toLowerCase().includes(w)));
+  document.getElementById("docs").innerHTML = shown.length ? shown.map((d) => {
+    const [latest, ...older] = d.versions;
+    const rows = d.versions.map((v) => `<tr><td>${esc(v.version)}</td><td>${esc(v.date)}</td>
+      <td class="hide-narrow">${esc(v.approver.split(" <")[0])}</td><td class="hide-narrow">${esc(v.applies_to || "")}</td>
+      <td class="files">${files(d, v)}</td></tr>`).join("");
+    return `<div class="doc"><h2>${esc(d.number)} · ${esc(d.title)}</h2>
+      <div class="meta">${esc(d.project)} · version ${esc(latest.version)} of ${esc(latest.date)}
+        ${d.status !== "Approved" ? `· <span class="closed">${esc(d.status)}</span>` : ""}</div>
+      <details ${older.length ? "" : "open"}><summary>${d.versions.length} approved version(s)</summary>
+      <table><tr><th>Version</th><th>Date</th><th class="hide-narrow">Approved by</th><th class="hide-narrow">Applies to</th><th>Files</th></tr>${rows}</table></details></div>`;
+  }).join("") : '<p class="muted">No approved document yet that you can read.</p>';
+}
+
+fetch("/api/library").then((r) => (r.ok ? r.json() : Promise.reject(r.statusText))).then((found) => { docs = found; render(); })
+  .catch((e) => { document.getElementById("docs").innerHTML = `<p class="muted">The library could not be read: ${esc(e)}</p>`; });
+document.getElementById("filter").addEventListener("input", render);
+</script>
+</body>
+</html>

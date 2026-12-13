@@ -58,6 +58,7 @@ dev = [
     "python-multipart>=0.0.34",
     "websockets>=17.4",
     "pycrdt-websocket>=0.16.9",
+    "cryptography>=44.0.0",
 ]
 
 web = [
@@ -66,6 +67,7 @@ web = [
     "python-multipart>=0.0.34",  # the files dropped on the page
     "websockets>=17.4",  # uvicorn's WebSockets, for live editing
     "pycrdt-websocket>=0.16.9",  # live editing: the shared documents (Yjs's format) and their sync protocol
+    "cryptography>=44.0.0",  # the GitHub App's own token (a JWT signed with its key), to merge as a bypass actor
 ]
 
 [project.scripts]

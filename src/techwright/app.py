@@ -33,6 +33,7 @@ from .generators.cli import run_generate
 from .import_cli import run_import
 from .init import run_init
 from .new import run_new
+from .approve_cli import run_approve, run_release, run_releases
 from .register_cli import run_register
 from .diagram_cli import run_diagram
 from .icons_cli import run_icons
@@ -50,6 +51,9 @@ _DELEGATES = {
     "init": ("Start a documentation project: techwright.yml, a first document and more", run_init),
     "new": ("Start a document here in the legacy format, with the next number from doc-numbers.yml", run_new),
     "register": ("List the numbered documents and check them against doc-numbers.yml", run_register),
+    "approve": ("Approve a controlled document: the next version, a commit and a release tag", run_approve),
+    "releases": ("List the approved versions of a controlled document", run_releases),
+    "release": ("Freeze an approved version: build it once from its tag, with checksums", run_release),
     "docx": ("Convert Markdown to Word (.docx)", run_docx),
     "slides": ("Convert Markdown to PowerPoint (.pptx)", run_slides),
     "lint": ("Check the writing, structure and links of Markdown", run_lint),

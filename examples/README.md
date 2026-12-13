@@ -240,10 +240,13 @@ lists each requirement with its references and the tests that name it (`tests/bu
 the space's index queries the requirements not yet verified. The [Blueprints](../docs/guide/17_blueprints.md)
 chapter of the user guide covers them, and arc42 and Johnny.Decimal too.
 
-`docs/procedures` is under light document control (`control: light`). Each procedure has a number from
-`doc-numbers.yml`, an owner, a status and a review date, which lint checks. `techwright register docs/procedures`
-lists them and checks the register, and `techwright generate` writes `docs/procedures/register.md`. The
-[Document control](../docs/guide/18_document_control.md) chapter covers it.
+`docs/procedures` is under full document control (`control: controlled`). Each procedure has a number from
+`doc-numbers.yml`, an owner, approvers, a status, a version and a review date, which lint checks. `techwright
+register docs/procedures` lists them and checks the register, and `techwright generate` writes
+`docs/procedures/register.md`. In a clone of your own, `techwright approve docs/procedures/replace-battery.md
+--dry-run` shows the version it would get, and `techwright release` freezes an approved version as PDF and HTML.
+The `revision-history` generator writes `docs/procedures/replace-battery-history.md` from the release tags.
+The [Document control](../docs/guide/18_document_control.md) chapter covers it.
 
 ## Structurizr and C4
 
