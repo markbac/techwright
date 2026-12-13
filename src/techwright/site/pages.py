@@ -23,6 +23,7 @@ import tempfile
 from collections.abc import Callable
 from dataclasses import dataclass, field, replace
 from pathlib import Path
+from urllib.parse import quote, unquote
 
 import yaml
 
@@ -32,6 +33,7 @@ from techwright.c4 import source as c4_source
 from techwright.config import DECKS_FOLDER, POSTERS_FOLDER, ProjectConfig
 from techwright.diagrams import render_parts
 from techwright.errors import ConversionError
+from techwright.hub.git import GitError, git, toplevel
 from techwright.pandoc.engine import INPUT_FORMAT, RESOURCES
 from techwright.pandoc.source import first_heading, join_sources
 from techwright.runtime import Mount, Runtime
@@ -45,7 +47,8 @@ DOWNLOAD_LABELS = {"pdf": "PDF", "docx": "Word", "pptx": "PowerPoint", "html": "
 FILTERS = ("listtable.lua", "admonitions.lua", "pagebreak.lua", "markers.lua", "site.lua")
 OUTPUT_FORMAT = "gfm"  # pipe tables, task lists and raw HTML. site.lua writes the maths
 TIMEOUT = 900
-_LINK = re.compile(r"(?P<lead>!?\[(?:[^\]\\]|\\.)*\]\()(?P<target><[^>]*>|[^)\s]+)(?P<rest>[^)]*\))")
+# A link, or the end of one whose text ends in code: the text after the code starts ](target)
+_LINK = re.compile(r"(?P<lead>(?:!?\[(?:[^\]\\]|\\.)*|\A)\]\()(?P<target><[^>]*>|[^)\s]+)(?P<rest>[^)]*\))")
 _HTML_SRC = re.compile(r'(?P<lead><img\b[^>]*?\bsrc=")(?P<target>[^"]+)(?P<rest>")')
 # Code first (fenced blocks, then inline code of any number of backticks), else a run of text up to the next backtick
 _CODE_OR_TEXT = re.compile(
@@ -110,7 +113,7 @@ def generate_site(
     _convert(pages, site.engine, runtime())
     posters = _posters(config, engine, runtime) if site.posters else {}
     decks = _decks(config, engine, runtime, variables or {}, conditions or {}) if site.decks else {}
-    written = _write(pages, engine, {**posters, **decks})
+    written = _write(pages, engine, {**posters, **decks}, _source_of(config))
     for title, path in site.pages.items():
         if not (engine.content / path).is_file():
             logger.warning(f"site.pages lists {title}: {engine.content / path} is not there")
@@ -385,7 +388,9 @@ def _convert(pages: list[Page], engine: str, runtime: Runtime) -> None:
             page.markdown = (work / f"{number}.out").read_text(encoding="utf-8")
 
 
-def _write(pages: list[Page], engine: Engine, extra: dict[Path, bytes] | None = None) -> list[Path]:
+def _write(
+    pages: list[Page], engine: Engine, extra: dict[Path, bytes] | None = None, source: tuple[Path, str] | None = None
+) -> list[Path]:
     """Put the pages, their pictures and their front matter in the content folder, replacing only techwright's own files.
 
     ``extra`` are other files techwright writes, such as the posters.
@@ -396,7 +401,7 @@ def _write(pages: list[Page], engine: Engine, extra: dict[Path, bytes] | None = 
     by_source = {page.source.resolve(): page for page in pages}
     files: dict[Path, bytes] = dict(extra or {})
     for page in pages:
-        text = _relink(page, by_source, engine.name, files, content)
+        text = _relink(page, by_source, engine.name, files, content, source)
         if page.downloads:
             text = _with_downloads(text, page, engine, files)
         front: dict = {"title": page.title}
@@ -447,8 +452,45 @@ def _with_downloads(text: str, page: Page, engine: Engine, files: dict[Path, byt
     return f"{line}\n\n{text}"
 
 
-def _relink(page: Page, by_source: dict[Path, Page], engine: str, files: dict[Path, bytes], content: Path) -> str:
-    """Point links at the pages made from their source files, and copy the pictures the page shows."""
+def _source_of(config: ProjectConfig) -> tuple[Path, str] | None:
+    """The top of the project's files and where they are read on the web: site.source, or the GitHub remote."""
+    if config.site and config.site.source:
+        return config.root, config.site.source
+    try:
+        return _github_of(config.root)
+    except GitError:  # no git here
+        return None
+
+
+def _github_of(root: Path) -> tuple[Path, str] | None:
+    top = toplevel(root)
+    if top is None:
+        return None
+    remote = git(top, "remote", "get-url", "origin", check=False).strip()
+    found = re.match(
+        r"^(?:https://github\.com/|git@github\.com:|ssh://git@github\.com/)([^/]+/[^/]+?)(?:\.git)?/?$", remote or ""
+    )
+    if not found:
+        return None
+    branch = os.environ.get("GITHUB_REF_NAME") if os.environ.get("GITHUB_REF_TYPE") == "branch" else None
+    # Else the remote's default branch, which has the files whatever branch is checked out here
+    branch = branch or git(
+        top, "symbolic-ref", "--short", "refs/remotes/origin/HEAD", check=False
+    ).strip().removeprefix("origin/")
+    branch = branch or "main"
+    return top, f"https://github.com/{found[1]}/blob/{branch}"
+
+
+def _relink(
+    page: Page,
+    by_source: dict[Path, Page],
+    engine: str,
+    files: dict[Path, bytes],
+    content: Path,
+    source: tuple[Path, str] | None = None,
+) -> str:
+    """Point links at the pages made from their source files, and copy the pictures the page shows. A link to a file
+    of the project that is no page of the site goes to the file on the web, at ``source``, when there is one."""
     folder = (content / page.path).parent  # diagrams/ and media/ go beside the page
 
     def picture(target: str) -> str | None:
@@ -464,13 +506,22 @@ def _relink(page: Page, by_source: dict[Path, Page], engine: str, files: dict[Pa
         files[folder / name] = found.read_bytes()
         return name
 
+    def on_the_web(path: str, anchor: str) -> str | None:
+        if source is None:
+            return None
+        top, address = source
+        found = (page.source.parent / unquote(path)).resolve()
+        if not found.exists() or not found.is_relative_to(top.resolve()):
+            return None
+        return f"{address}/{quote(found.relative_to(top.resolve()).as_posix())}" + (f"#{anchor}" if anchor else "")
+
     def page_link(target: str) -> str | None:
         path, _, anchor = target.partition("#")
         if not path.lower().endswith((".md", ".markdown")):
-            return None
+            return on_the_web(path, anchor) if path else None
         other = by_source.get((page.source.parent / path).resolve())
         if other is None:
-            return None
+            return on_the_web(path, anchor)
         if engine == "starlight":
             url = other.url
         else:

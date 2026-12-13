@@ -213,3 +213,29 @@ class TestLint:
         (tmp_path / "p.md").write_text("x\n", encoding="utf-8")
         text = "# T\n\n[[INCLUDE: p.md]]\n\n[[IF: a]]\nok\n[[ENDIF]]\n\n```\n[[ENDIF]]\n```\n"
         assert not [i for i in self.issues(tmp_path, text) if i[1] == "DOC004"]
+
+
+def test_an_included_files_links_and_pictures_still_reach_their_files(tmp_path):
+    # A file included from another folder: its relative links are made relative to the file that includes it
+    (tmp_path / "decisions").mkdir()
+    (tmp_path / "generated").mkdir()
+    (tmp_path / "generated" / "index.md").write_text(
+        "See [AD-01](../decisions/0001.md#context) and ![map](map.png).\n"
+        '<img src="../media/a.svg"> [site](https://example.com) [here](#top) [root](/x.md)\n'
+        "[ref]: ../decisions/0002.md\n"
+        "`[code](../decisions/0003.md)`\n"
+        "```\n[fenced](../decisions/0004.md)\n```\n",
+        encoding="utf-8",
+    )
+    out = expand("[[INCLUDE: generated/index.md]]\n", tmp_path / "main.md")
+    assert "[AD-01](decisions/0001.md#context)" in out
+    assert "![map](generated/map.png)" in out
+    assert '<img src="media/a.svg">' in out
+    assert "[site](https://example.com) [here](#top) [root](/x.md)" in out
+    assert "[ref]: decisions/0002.md" in out
+    assert "`[code](../decisions/0003.md)`" in out and "[fenced](../decisions/0004.md)" in out  # code as written
+
+
+def test_a_file_included_from_its_own_folder_is_unchanged(tmp_path):
+    (tmp_path / "part.md").write_text("[next](next.md)\n", encoding="utf-8")
+    assert expand("[[INCLUDE: part.md]]\n", tmp_path / "main.md") == "[next](next.md)\n"

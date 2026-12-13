@@ -178,6 +178,9 @@ class SiteConfig:
         default_factory=list
     )  # posters of techwright.yml on the site, linked from a Posters page
     decks: list[str] = field(default_factory=list)  # documents shown on the site as HTML decks, from a Decks page
+    # Where the project's files are read on the web, such as https://github.com/owner/repo/blob/main: a link to a
+    # file the site does not publish goes there. None: worked out from the Git remote, when it is GitHub's
+    source: str | None = None
 
 
 @dataclass
@@ -631,7 +634,19 @@ def _in_space(value: Any, space: str) -> Any:
 def _parse_site(data: dict, root: Path, config: ProjectConfig) -> SiteConfig:
     _only(
         data,
-        ("engine", "dir", "title", "documents", "downloads", "targets", "pages", "groups", "posters", "decks"),
+        (
+            "engine",
+            "dir",
+            "title",
+            "documents",
+            "downloads",
+            "targets",
+            "pages",
+            "groups",
+            "posters",
+            "decks",
+            "source",
+        ),
         "site",
     )
     engine = _typed(data, "engine", str, "site")
@@ -673,7 +688,18 @@ def _parse_site(data: dict, root: Path, config: ProjectConfig) -> SiteConfig:
         groups=groups,
         posters=[str(name) for name in _typed(data, "posters", list, "site", [])],
         decks=[str(name) for name in _typed(data, "decks", list, "site", [])],
+        source=_source(_typed(data, "source", str, "site")),
     )
+
+
+def _source(value: str | None) -> str | None:
+    if value is None:
+        return None
+    if not re.match(r"^https?://\S+$", value):
+        raise ConfigError(
+            f"site.source must be a web address, such as https://github.com/owner/repo/blob/main, not {value!r}"
+        )
+    return value.rstrip("/")
 
 
 def _parse_runtime(data: dict) -> RuntimeSettings:

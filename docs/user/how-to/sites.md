@@ -103,10 +103,24 @@ Word, PowerPoint and PDF ignore the folders and `site_path`. `heading_offset` an
 - **Callouts** become MkDocs admonitions (`!!! note`) or Starlight asides (`:::note`).
 - **Captions** become an italic line under the picture or table.
 - **Links between source files** point at the pages made from them, anchors included, across folders too.
+- **Links to other files of the project**, which are no page of the site, go to the file in its repository. See [Links to the repository](#links-to-the-repository).
 - **Titles**: the first heading is the page title. Starlight shows the title itself, so the heading is not repeated there.
 - **Page breaks and heading offsets** mean nothing on a site and are left out.
 
 The pages are built from the sources, so techwright puts a `.gitignore` in each document folder and they stay out of Git. A manifest, `.techwright-site.json`, lists what techwright wrote. A page whose source is gone is removed. A file techwright did not write is never replaced: the build stops and names it.
+
+### Links to the repository
+
+A link to a project file the site does not publish, such as a decision record, a README or a folder, goes to that file on the web. The address is `site.source`:
+
+```yaml
+site:
+  source: https://github.com/owner/repo/blob/main
+```
+
+Without `site.source`, a project whose Git remote is on GitHub links to the remote's default branch. In GitHub Actions it links to the branch being built. A link to a file that is not there is left as written.
+
+A file brought in with `[[INCLUDE:]]` keeps its links working in every output: a link in it is made relative to the file that includes it.
 
 ### Downloads
 
