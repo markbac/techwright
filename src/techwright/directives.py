@@ -24,6 +24,8 @@ and reported, because ``{{`` is also ordinary text in many documents.
 from __future__ import annotations
 
 import logging
+import os
+import posixpath
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -237,7 +239,8 @@ def _expand(
                 raise fail(number, f"{target.name} includes itself, directly or through other files")
             logger.debug(f"Including {target} from {file}:{number}")
             fragment = _without_front_matter(target.read_text(encoding="utf-8-sig"))
-            out += _expand(fragment, target, variables, conditions, (*parents, file.resolve()), depth + 1, shared)
+            lines = _expand(fragment, target, variables, conditions, (*parents, file.resolve()), depth + 1, shared)
+            out += _rebased(lines, target.parent, file.parent)
             continue
         out.append(_substituted(line, variables, file, number))
     if blocks:
@@ -249,6 +252,41 @@ def _expand(
         raise fail(*rich.errors[0])
     if rich.count:
         logger.info(f"{file}: {rich.count} [[LISTTABLE]] table(s) converted")
+    return out
+
+
+# A link or picture of Markdown, ](target) or ](<target> "title"), a reference definition, and an HTML src or href
+_TARGETS = re.compile(
+    r"(?P<lead>\]\(\s*<?)(?P<target>[^)\s>]+)|(?P<ref>^\s{0,3}\[[^\]]+\]:\s*<?)(?P<rtarget>\S+?)(?=>?(\s|$))"
+    r"|(?P<attr>\b(?:src|href)=[\"'])(?P<atarget>[^\"']+)"
+)
+
+
+def _rebased(lines: list[str], source: Path, into: Path) -> list[str]:
+    """The lines of a file in ``source`` with their relative links and pictures made relative to ``into``, the folder
+    of the file that includes them, so they still point at the same files. Code is left as it is."""
+    if source.resolve() == into.resolve():
+        return lines
+    prefix = Path(os.path.relpath(source, into)).as_posix()
+
+    def move(target: str) -> str:
+        if re.match(r"^([a-z][a-z0-9+.-]*:|#|/|\{|\$)", target, re.IGNORECASE):
+            return target  # a web address, an anchor, a path from the root or a variable
+        return posixpath.normpath(f"{prefix}/{target}") + ("/" if target.endswith("/") else "")
+
+    def swap(match: re.Match) -> str:
+        for lead, target in (("lead", "target"), ("ref", "rtarget"), ("attr", "atarget")):
+            if match[lead] is not None:
+                return match[lead] + move(match[target])
+        return match.group(0)
+
+    out, fence = [], Fence()
+    for line in lines:
+        if fence.inside(line):
+            out.append(line)
+            continue
+        parts = line.split("`")  # inline code, between backticks, is left as it is
+        out.append("`".join(_TARGETS.sub(swap, part) if i % 2 == 0 else part for i, part in enumerate(parts)))
     return out
 
 

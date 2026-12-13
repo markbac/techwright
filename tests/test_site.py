@@ -649,3 +649,35 @@ def test_a_rich_table_keeps_its_merges_colours_lists_and_picture_on_a_site(proje
     (picture,) = [p for p in (folder / "media").iterdir() if p.name.endswith("-board.png")]
     assert re.search(rf'<img src="[^"]*{re.escape(picture.name)}"', table), "the picture is in its cell"
     assert "§" not in page and "listtable" not in page
+
+
+def test_a_link_to_a_file_the_site_does_not_publish_goes_to_it_on_the_web(tmp_path):
+    from techwright.site.pages import _relink
+
+    (tmp_path / "docs" / "decisions").mkdir(parents=True)
+    (tmp_path / "docs" / "decisions" / "0001 first.md").write_text("# One\n", encoding="utf-8")
+    (tmp_path / "docs" / "other.md").write_text("# Other\n", encoding="utf-8")
+    (tmp_path / "tools").mkdir()
+    page = Page("guide", tmp_path / "docs" / "index.md", "index", "Index", 0,
+                markdown="[AD-01](decisions/0001%20first.md#why) [other](other.md) [tools](../tools) "
+                "[gone](missing.md) [web](https://example.com) [`tools/`](../tools)\n")  # fmt: skip
+    other = Page("guide", tmp_path / "docs" / "other.md", "other", "Other", 1)
+    by_source = {page.source.resolve(): page, other.source.resolve(): other}
+    text = _relink(page, by_source, "mkdocs", {}, tmp_path / "site", (tmp_path, "https://github.com/o/r/blob/main"))
+    assert "[AD-01](https://github.com/o/r/blob/main/docs/decisions/0001%20first.md#why)" in text
+    assert "[other](other.md)" in text  # a page of the site stays a page
+    assert "[tools](https://github.com/o/r/blob/main/tools)" in text
+    assert "[`tools/`](https://github.com/o/r/blob/main/tools)" in text  # its text is code
+    assert "[gone](missing.md)" in text and "[web](https://example.com)" in text  # nothing to point at: as written
+    without = _relink(page, by_source, "mkdocs", {}, tmp_path / "site")
+    assert "[AD-01](decisions/0001%20first.md#why)" in without
+
+
+def test_site_source_must_be_a_web_address(tmp_path):
+    (tmp_path / "a.md").write_text("# A\n", encoding="utf-8")
+    base = "documents:\n  a:\n    sources: [a.md]\nsite:\n  engine: mkdocs\n"
+    (tmp_path / "techwright.yml").write_text(base + "  source: https://github.com/o/r/blob/main/\n", encoding="utf-8")
+    assert load_config(tmp_path / "techwright.yml").site.source == "https://github.com/o/r/blob/main"
+    (tmp_path / "techwright.yml").write_text(base + "  source: docs/\n", encoding="utf-8")
+    with pytest.raises(ConfigError, match="web address"):
+        load_config(tmp_path / "techwright.yml")

@@ -266,6 +266,8 @@ Internal notes.
 This is version {{version}}.
 ```
 
+An included file's links and pictures are made relative to the file that includes it, so `shared/legal.md` can link `terms.md` beside it, and the link still reaches `shared/terms.md`. Code in it is left as written.
+
 Set values under a document in `techwright.yml`, or for one build with `--var` and `--condition`, which win over the file:
 
 ```yaml
