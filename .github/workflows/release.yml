@@ -1,0 +1,58 @@
+name: Release
+
+# techwright's own releases: a tag vMAJOR.MINOR.PATCH, pushed by a maintainer. It checks that the tag is the
+# package's version (techwright.__version__), builds the package, publishes the tool and science images under
+# the version and the major version too, moves the major tag (v0, later v1) to this release, and makes the
+# GitHub Release. Docs repositories call the reusable workflows at @v0, so they get every release of that major
+# version; one pinned to a full version, such as @v0.2.0, is moved on by Dependabot.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    name: Release ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write  # the major tag and the GitHub Release
+      packages: write  # the images on GHCR
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -e . build twine
+      - name: The tag is the package's version
+        run: |
+          version=$(python -c "import techwright; print(techwright.__version__)")
+          test "v$version" = "${GITHUB_REF_NAME}" || { echo "::error::The tag is ${GITHUB_REF_NAME} but techwright.__version__ is $version"; exit 1; }
+      - name: Build the package
+        run: |
+          python -m build
+          python -m twine check dist/*
+      - name: Sign in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+      - name: The images, tagged with the version and the major version
+        env:
+          TECHWRIGHT_IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
+        run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          techwright tools pull --science || techwright tools build --science
+          techwright tools push --science --registry "ghcr.io/${{ github.repository_owner }}" --tag "${GITHUB_REF_NAME}" --tag "$major"
+      - name: Move the major tag to this release
+        run: |
+          major="${GITHUB_REF_NAME%%.*}"
+          git tag --force "$major" "${GITHUB_SHA}"
+          git push --force origin "refs/tags/$major"
+      - name: The GitHub Release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "${GITHUB_REF_NAME}" dist/* --title "techwright ${GITHUB_REF_NAME}" --generate-notes --verify-tag

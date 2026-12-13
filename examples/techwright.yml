@@ -270,6 +270,14 @@ spaces:
   requirements:                        # one page per requirement, traced to the C4 model and the tests
     path: docs/requirements
     blueprint: requirements
+  notes:                               # PARA: personal notes in projects, areas, resources and an archive
+    path: docs/notes
+    blueprint: para
+    roles: {admin: [alice]}
+  arc42:                               # arc42: twelve chapters, decision records, a glossary and C4 pages
+    path: docs/arc42
+    blueprint: arc42
+    roles: {approver: [alice], author: [bob]}
   procedures:                          # controlled documents: reviewed, approved, tagged and frozen
     path: docs/procedures
     control: controlled

@@ -1,0 +1,4 @@
+# The terms of chapter 12: each term and its definition.
+Batch: The readings the Data Buffer hands to the Uplink Client in one go.
+Commissioning: Setting a new node's site, name and network from the app.
+Reading: One temperature and one humidity value, with the time they were taken.

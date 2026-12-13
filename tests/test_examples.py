@@ -100,6 +100,12 @@ def test_the_model_checks_without_java(examples, capsys):
     assert "16 element(s), 10 relationship(s), 5 view(s), 0 error(s), 0 warning(s)" in capsys.readouterr().out
 
 
+def test_the_arc42_space_has_the_same_model_as_the_project():
+    # The arc42 space keeps its own copy, model/workspace.dsl, so it stands on its own.
+    project = (EXAMPLES / "architecture" / "workspace.dsl").read_text(encoding="utf-8")
+    assert (EXAMPLES / "docs" / "arc42" / "model" / "workspace.dsl").read_text(encoding="utf-8") == project
+
+
 def test_the_dsl_and_the_json_describe_the_same_model():
     dsl = (EXAMPLES / "architecture" / "workspace.dsl").read_text(encoding="utf-8")
     from_dsl = set(re.findall(r'=\s*(?:person|softwareSystem|container|component)\s+"([^"]+)"', dsl))

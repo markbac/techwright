@@ -228,6 +228,10 @@ class Saver:
 
     # --- the background loop -------------------------------------------------------------------------
 
+    def due(self, worktree: Path) -> None:
+        """Pull the worktree at the next tick, as when a webhook says its branch was pushed."""
+        self.polled.pop(worktree.resolve(), None)
+
     def tick(self, worktrees: list[Path]) -> None:
         """Commit the worktrees that have gone quiet, and pull the ones not pulled lately."""
         now = time.monotonic()

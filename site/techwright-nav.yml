@@ -2,23 +2,46 @@
 nav:
 - Home: index.md
 - techwright user guide:
-  - Introduction: user-guide/00-introduction.md
-  - Installation: user-guide/01-install.md
-  - Projects: user-guide/02-projects.md
-  - Writing: user-guide/03-writing.md
-  - Outputs: user-guide/04-outputs.md
-  - Importing Word and PowerPoint files: user-guide/05-import.md
-  - C4 architecture with Structurizr: user-guide/06-c4.md
-  - Linting: user-guide/07-lint.md
-  - Web sites with MkDocs or Astro + Starlight: user-guide/08-sites.md
-  - Reference: user-guide/09-reference.md
-  - Legacy build files: user-guide/10-legacy.md
-  - Generators, the build pipeline and analysis: user-guide/11-pipeline.md
-  - Posters: user-guide/12-posters.md
-  - Writing a poster: user-guide/13-writing-posters.md
-  - Writing a document: user-guide/14-writing-documents.md
-  - Writing a slide deck: user-guide/15-writing-slides.md
-  - techwright web: user-guide/16-web.md
+  - Introduction: user-guide/index.md
+  - Tutorials:
+    - Your first document: user-guide/tutorials/first-document.md
+    - Writing a document: user-guide/tutorials/writing-a-document.md
+    - Writing a slide deck: user-guide/tutorials/writing-slides.md
+    - Writing a poster: user-guide/tutorials/writing-a-poster.md
+    - Your first space in the browser: user-guide/tutorials/first-space.md
+    - Docs as code in a source repository: user-guide/tutorials/docs-as-code.md
+    - A controlled document from draft to release: user-guide/tutorials/controlled-document.md
+  - How to:
+    - Installation: user-guide/how-to/install.md
+    - Importing Word and PowerPoint files: user-guide/how-to/import.md
+    - C4 architecture with Structurizr: user-guide/how-to/c4.md
+    - Web sites with MkDocs or Astro + Starlight: user-guide/how-to/sites.md
+    - Share a server and give roles: user-guide/how-to/sign-in-and-roles.md
+    - Start and finish a change: user-guide/how-to/start-a-change.md
+    - Review a change: user-guide/how-to/review.md
+    - Approve and release a document: user-guide/how-to/approve-and-release.md
+    - Writing a blueprint: user-guide/how-to/write-a-blueprint.md
+    - Setting up the GitHub workflows: user-guide/how-to/github-workflows.md
+    - Back up a local-only space: user-guide/how-to/back-up.md
+  - Reference:
+    - Projects: user-guide/reference/projects.md
+    - Writing: user-guide/reference/writing.md
+    - Front matter fields: user-guide/reference/front-matter.md
+    - Outputs: user-guide/reference/outputs.md
+    - Linting: user-guide/reference/lint.md
+    - Generators, the build pipeline and analysis: user-guide/reference/pipeline.md
+    - Posters: user-guide/reference/posters.md
+    - techwright web: user-guide/reference/web.md
+    - Blueprints: user-guide/reference/blueprints.md
+    - Document control: user-guide/reference/document-control.md
+    - The reusable workflows: user-guide/reference/workflows.md
+    - Legacy build files: user-guide/reference/legacy.md
+    - The Python API and troubleshooting: user-guide/reference/api.md
+  - Explanation:
+    - Spaces, blueprints and control levels: user-guide/explanation/spaces.md
+    - How live editing becomes Git commits: user-guide/explanation/live-editing.md
+    - Versions and frozen releases: user-guide/explanation/versions-and-releases.md
+    - How a build works: user-guide/explanation/builds.md
 - techwright diagram gallery:
   - Introduction: gallery/00-introduction.md
   - Graphviz, ditaa, blockdiag and Pikchr: gallery/01-general.md
@@ -38,16 +61,4 @@ nav:
   - Quality requirements: requirements/02-quality.md
   - Constraints: requirements/03-constraints.md
   - Traceability: requirements/04-traceability.md
-- techwright architecture:
-  - Introduction: architecture/00-introduction.md
-  - techwright: architecture/01-context.md
-  - Containers: architecture/02-containers.md
-  - Components: architecture/03-components.md
-  - Relationships: architecture/04-relationships.md
-  - Deployment: architecture/05-deployment.md
-  - Dynamic behaviour: architecture/06-dynamic.md
-  - Element catalogue: architecture/07-catalogue.md
-  - The build pipeline: architecture/02-pipeline.md
-  - The tool runtime: architecture/03-runtime.md
-  - Sites, imports and scaffolding: architecture/04-sites-and-imports.md
-  - Architecture decisions: architecture/05-decisions.md
+- techwright architecture: architecture/index.md

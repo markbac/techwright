@@ -18,7 +18,7 @@ SRC = Path(__file__).parent.parent / "src"
 FRONT_ENDS = {
     "app.py", "_cli.py", "cli.py", "slides_cli.py", "tools_cli.py", "template_cli.py", "import_cli.py", "__main__.py", "lint/cli.py", "c4/cli.py", "site/cli.py", "init.py", "new.py",
     "analysis/cli.py", "generators/cli.py", "poster_cli.py", "diagram_cli.py", "icons_cli.py", "preview_cli.py", "watch.py", "wave.py",
-    "web/cli.py", "web/render.py", "hub/cli.py", "register_cli.py", "approve_cli.py",
+    "web/cli.py", "web/render.py", "hub/cli.py", "register_cli.py", "approve_cli.py", "ci_cli.py",
 }  # fmt: skip
 
 

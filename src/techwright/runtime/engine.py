@@ -98,6 +98,7 @@ class Runtime:
         self.wsl_distro = wsl_distro
         self.wsl_exe = _command(wsl_exe)
         self.cache_volume = cache_volume
+        self.registry: str | None = None  # where a missing image is pulled from before it is built (image.registry)
         self._paths: dict[str, str] = {}
         self._drives: dict[str, str] = {}  # a drive letter and where WSL mounts it, such as /mnt/d
         self._ids: tuple[int, int] | None = None

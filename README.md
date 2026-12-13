@@ -35,11 +35,11 @@ The user guide, requirements and architecture are published at **<https://markba
 | `techwright wave` | Add the Wave Terminal sidebar widget that starts a live preview; inside Wave, every `--watch` preview opens in a Wave pane |
 | `techwright tools`, `doctor`, `setup` | Build and check the tool container, and install Docker Engine |
 | `techwright migrate` | Create `techwright.yml` from legacy `createdocs` build files |
-| `techwright web` | Serve techwright in the browser: a project explorer with drag-and-drop upload, an editor with live preview, and convert, build and lint jobs. For you alone, or for a team with accounts, GitHub sign-in, roles and notifications (see [techwright web](docs/guide/16_web.md)). See [deploy/web](deploy/web/README.md) for running it on a Docker server of your own |
+| `techwright web` | Serve techwright in the browser: a project explorer with drag-and-drop upload, an editor with live preview, and convert, build and lint jobs. For you alone, or for a team with accounts, GitHub sign-in, roles and notifications (see [techwright web](docs/user/reference/web.md)). See [deploy/web](deploy/web/README.md) for running it on a Docker server of your own |
 
 The old commands `py-doc2docx`, `py-doc2slides`, `py-doclint` and `py-c4-exporter` still work and print a one-line note naming their replacement.
 
-> **Note:** techwright was called py-doc. The `py-doc` command, `py-doc.yml`, the `PY_DOC_*` and `PYDOC_*` settings and `import py_doc` all still work. See [Renamed from py-doc](docs/guide/10_legacy.md#renamed-from-py-doc).
+> **Note:** techwright was called py-doc. The `py-doc` command, `py-doc.yml`, the `PY_DOC_*` and `PYDOC_*` settings and `import py_doc` all still work. See [Renamed from py-doc](docs/user/reference/legacy.md#renamed-from-py-doc).
 
 ## Install
 
@@ -56,7 +56,7 @@ A few scientific fences (`molecule`, `smith`, `plasmid` and others) are drawn in
 
 On Windows, `.\scripts\update.ps1` does all of that in a virtual environment of techwright's own (`.venv`). Run `.\scripts\update.ps1` after every pull: it installs any new dependencies, rebuilds the tool image when it changed, and checks that everything works. When VS Code is there, it also installs or updates the [VS Code extension](editors/vscode/README.md). When Wave Terminal is there, it adds techwright's preview widget to Wave's sidebar (`-NoWave` skips it).
 
-Linux and Windows are supported. See [Installation](docs/guide/01_install.md) for the tool container, proxies and offline machines.
+Linux and Windows are supported. See [Installation](docs/user/how-to/install.md) for the tool container, proxies and offline machines.
 
 ## Quick start
 
@@ -69,15 +69,15 @@ techwright c4 up architecture/workspace.dsl     # arrange the C4 views in Struct
 techwright site build                           # site/build/index.html
 ```
 
-While writing, `techwright docx guide.md --watch` (or `slides`, or `poster`) builds on every save and keeps a live preview open in the browser, with every diagram drawn. The [VS Code extension](editors/vscode/README.md) runs it for the open file and shows the preview beside the editor. It also highlights techwright's directives, rich tables and every diagram fence, folds techwright's blocks and has snippets for them. In [Wave Terminal](docs/guide/02_projects.md#wave-terminal), the preview opens in a Wave pane beside the terminal (`--no-wave` keeps the browser).
+While writing, `techwright docx guide.md --watch` (or `slides`, or `poster`) builds on every save and keeps a live preview open in the browser, with every diagram drawn. The [VS Code extension](editors/vscode/README.md) runs it for the open file and shows the preview beside the editor. It also highlights techwright's directives, rich tables and every diagram fence, folds techwright's blocks and has snippets for them. In [Wave Terminal](docs/user/reference/projects.md#wave-terminal), the preview opens in a Wave pane beside the terminal (`--no-wave` keeps the browser).
 
 ## Documentation
 
 techwright documents itself with techwright. The sources are in [`docs/`](docs), and the [`techwright.yml`](techwright.yml) at the root of this repository builds them: `techwright build` for Word, HTML and PDF, `techwright site build` for the web site.
 
-- **User guide**: [introduction](docs/guide/00_introduction.md), [installation](docs/guide/01_install.md), [projects and `techwright.yml`](docs/guide/02_projects.md), [writing](docs/guide/03_writing.md) (with [rich table cells](docs/guide/03_writing.md#rich-table-cells) of paragraphs, lists, merged cells and diagrams), [outputs and templates](docs/guide/04_outputs.md), [importing](docs/guide/05_import.md), [C4 architecture](docs/guide/06_c4.md), [linting](docs/guide/07_lint.md), [web sites](docs/guide/08_sites.md), [reference](docs/guide/09_reference.md), [legacy build files and document numbers](docs/guide/10_legacy.md), [generators, the build pipeline and analysis](docs/guide/11_pipeline.md), [posters](docs/guide/12_posters.md), [writing a poster](docs/guide/13_writing_posters.md), [writing a document](docs/guide/14_writing_documents.md), [writing a slide deck](docs/guide/15_writing_slides.md).
+- **User guide**: [introduction](docs/user/index.md), [installation](docs/user/how-to/install.md), [projects and `techwright.yml`](docs/user/reference/projects.md), [writing](docs/user/reference/writing.md) (with [rich table cells](docs/user/reference/writing.md#rich-table-cells) of paragraphs, lists, merged cells and diagrams), [outputs and templates](docs/user/reference/outputs.md), [importing](docs/user/how-to/import.md), [C4 architecture](docs/user/how-to/c4.md), [linting](docs/user/reference/lint.md), [web sites](docs/user/how-to/sites.md), [the Python API and troubleshooting](docs/user/reference/api.md), [legacy build files and document numbers](docs/user/reference/legacy.md), [generators, the build pipeline and analysis](docs/user/reference/pipeline.md), [posters](docs/user/reference/posters.md), [writing a poster](docs/user/tutorials/writing-a-poster.md), [writing a document](docs/user/tutorials/writing-a-document.md), [writing a slide deck](docs/user/tutorials/writing-slides.md).
 - **[Requirements](docs/requirements/00_introduction.md)**: what techwright must do and how well, with the status of every requirement and the open issues.
-- **[Architecture](docs/architecture/00_introduction.md)**: how techwright is built, with C4 chapters generated from [its Structurizr model](docs/architecture/workspace.dsl), and the decisions behind it.
+- **[Architecture](docs/architecture/index.md)**: how techwright is built, with C4 chapters generated from [its Structurizr model](docs/architecture/model/workspace.dsl), and the decisions behind it.
 - **[Examples](examples/README.md)**: a small project that uses every feature, with a command for each output.
 - **[Bundle audit](docs/bundle-audit.md)**: notes on the original scripts.
 

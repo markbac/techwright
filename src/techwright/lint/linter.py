@@ -90,8 +90,10 @@ class DocLinter:
         document = parse(text)
         prose = segments(document)
         found: list[LintIssue] = []
+        # A page a generator writes is not prose anyone wrote: its sources (a model, a list) are checked instead
+        written = file.resolve() not in self.config.generated
         for rule, check in _RULES:
-            if rule in self.config.disabled_rules or self.engine == "vale":
+            if rule in self.config.disabled_rules or self.engine == "vale" or not written:
                 continue
             if rule == RULE_ACRONYM and self._acronyms_by_document:
                 continue  # read over the whole document by lint_paths
@@ -112,8 +114,9 @@ class DocLinter:
             ]  # a ```query fence is read like a directive
         issues += self._wiki_links(text, file)
         issues += self._control(text, file)
-        if file.resolve() not in self.config.posters:  # captions and the like are document conventions, not a poster's
-            issues += structure.check_file(file, text, self.config.structure)
+        # Captions and the like are document conventions: not a poster's, nor a page a generator writes
+        if file.resolve() not in self.config.posters and file.resolve() not in self.config.generated:
+            issues += structure.check_file(file, text, self.config.structure, self.config.generated)
         return sorted(issues, key=lambda issue: (issue.line, issue.rule))
 
     def _wiki_links(self, text: str, file: Path) -> list[LintIssue]:
@@ -331,7 +334,11 @@ class DocLinter:
         if runner is None:
             return
         settings = self.config.vale
-        files = [result.file for result in report.results if result.error is None]
+        files = [
+            result.file
+            for result in report.results
+            if result.error is None and result.file.resolve() not in self.config.generated
+        ]
         try:
             if settings.config is not None:
                 logger.info(

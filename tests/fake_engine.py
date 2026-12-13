@@ -60,6 +60,21 @@ DOCKER = textwrap.dedent(
         print("Step 1/1 : FROM scratch")
     elif cmd in ("kill", "save", "load"):
         pass
+    elif cmd == "pull":  # a registry holding the names in state["registry"]
+        if args[-1] not in state.get("registry", []):
+            fail("Error response from daemon: manifest unknown")
+        state.setdefault("images", []).append(args[-1])
+        json.dump(state, open(os.environ["FAKE_DOCKER_STATE"], "w"))
+    elif cmd == "tag":
+        if args[1] not in images:
+            fail("Error: No such image: " + args[1])
+        state.setdefault("images", []).append(args[2])
+        json.dump(state, open(os.environ["FAKE_DOCKER_STATE"], "w"))
+    elif cmd == "push":
+        if args[-1] not in images:
+            fail("An image does not exist locally with the tag: " + args[-1])
+        state.setdefault("registry", []).append(args[-1])
+        json.dump(state, open(os.environ["FAKE_DOCKER_STATE"], "w"))
     elif cmd == "run":
         flags_with_value = {"--name", "--user", "--cap-drop", "--security-opt", "--network", "--shm-size",
                             "--mount", "-e", "-w", "--pull"}

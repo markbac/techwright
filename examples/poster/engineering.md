@@ -8,7 +8,7 @@ width: 1800
 columns: 3
 footer:
   left: Engineering blocks
-  right: docs/guide/12_posters.md, Engineering structure diagrams
+  right: docs/user/reference/posters.md, Engineering structure diagrams
 ---
 
 ## Introduction {.abstract}

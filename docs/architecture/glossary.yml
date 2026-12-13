@@ -1,0 +1,11 @@
+# The terms of chapter 12: each term and its definition.
+Blueprint: A folder of plain files that gives a space its page types, templates, lint rules and generated pages.
+Change: A Git worktree on a branch of its own, where a page is edited and reviewed before it is merged.
+Controlled document: A page under the controlled level of document control, with a number, approvers and a review date.
+Directive: A line in double square brackets that names one of techwright's directives, such as INCLUDE, rather than a page.
+Frozen release: An approved version built once from its tag into Word, PDF or HTML, with SHA-256 checksums.
+Generator: A step before the build that writes Markdown from another source, such as a C4 model or a folder of decisions.
+Release tag: An annotated Git tag, NUMBER/vMAJOR.MINOR.PATCH, that records an approved version of a document.
+Space: One or more folders with roles, a blueprint and a level of document control of their own.
+Tool image: The container image with every program techwright runs that is not Python, tagged by the hash of its definition.
+Workspace: The folder of projects that techwright web serves.

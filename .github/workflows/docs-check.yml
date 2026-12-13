@@ -1,0 +1,95 @@
+name: Docs check
+
+# Reusable: called by a docs repository (or a source repository with docs in it) on its pull requests.
+#   uses: markbac/techwright/.github/workflows/docs-check.yml@v0
+# It runs techwright check and lint on the space's folders, sends the lint issues to code scanning, and comments
+# on the pull request with the section changes of each changed page (techwright diff against the base).
+# `techwright init --workflows` writes the caller, path-filtered to the space's folders.
+on:
+  workflow_call:
+    inputs:
+      techwright:
+        description: What pip installs (default the latest release of techwright 0.x)
+        type: string
+        default: "techwright[web] @ git+https://github.com/markbac/techwright@v0"
+      space:
+        description: A space of techwright.yml to check (default every space, else the whole project)
+        type: string
+        default: ""
+      working-directory:
+        description: The folder of techwright.yml
+        type: string
+        default: "."
+      python-version:
+        type: string
+        default: "3.14"
+      sarif:
+        description: Send the lint issues to code scanning (the caller grants security-events write)
+        type: boolean
+        default: true
+      comment:
+        description: Comment the section changes on the pull request (the caller grants pull-requests write)
+        type: boolean
+        default: true
+      build:
+        description: Also build the documents and keep them as a workflow artifact
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+jobs:
+  check:
+    name: Check the docs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # the base branch, for the section changes
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+      - run: python -m pip install "${{ inputs.techwright }}"
+      - name: The space's folders
+        id: folders
+        run: echo "list=$(techwright ci folders ${{ inputs.space && format('--space {0}', inputs.space) || '' }} | tr '\n' ' ')" >> "$GITHUB_OUTPUT"
+      - name: techwright check (techwright.yml, sources, templates and the site; lint follows)
+        run: techwright check --no-lint
+      - name: Lint for code scanning
+        if: inputs.sarif && github.server_url == 'https://github.com'
+        run: techwright lint ${{ steps.folders.outputs.list }} --format sarif --output lint.sarif || true
+      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+        if: inputs.sarif && github.server_url == 'https://github.com' && hashFiles(format('{0}/lint.sarif', inputs.working-directory)) != ''
+        with:
+          sarif_file: ${{ inputs.working-directory }}/lint.sarif
+          category: techwright-lint
+      - name: Lint
+        run: techwright lint ${{ steps.folders.outputs.list }} --strict --format github
+      - name: The section changes, as a comment on the pull request
+        if: inputs.comment && github.event_name == 'pull_request' && github.server_url == 'https://github.com'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          techwright ci diff-comment --rev "origin/${{ github.base_ref }}" ${{ steps.folders.outputs.list }} > comment.md
+          old=$(gh api "repos/${{ github.repository }}/issues/$PR/comments" --paginate \
+                --jq '.[] | select(.body | startswith("<!-- techwright: section diff -->")) | .id' | head -1)
+          if [ -n "$old" ]; then
+            gh api --method PATCH "repos/${{ github.repository }}/issues/comments/$old" -F body=@comment.md > /dev/null
+          else
+            gh pr comment "$PR" --body-file comment.md
+          fi
+      - name: Build the documents
+        if: inputs.build
+        run: techwright build --keep-going
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.build
+        with:
+          name: documents
+          path: ${{ inputs.working-directory }}/build/
+          retention-days: 14

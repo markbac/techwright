@@ -1,0 +1,109 @@
+name: Docs release
+
+# Reusable: called when a document tag (<document_number>/vMAJOR.MINOR.PATCH) is pushed, as techwright's Approve
+# does. It freezes the approved version (techwright release: the page as it is at the tag, in its release_formats,
+# with SHA256SUMS) and makes a GitHub Release of the tag with the files. In a source repository the Release is not
+# marked as the repository's latest. Where the server has made the Release already, nothing is done.
+#   uses: markbac/techwright/.github/workflows/docs-release.yml@v0
+# With pages-branch set (such as gh-pages), the site as it is at the tag is also published under
+# /<number>/v<version>/ of that branch, for a Pages site served from the branch.
+on:
+  workflow_call:
+    inputs:
+      techwright:
+        type: string
+        default: "techwright[web] @ git+https://github.com/markbac/techwright@v0"
+      working-directory:
+        type: string
+        default: "."
+      latest:
+        description: "Mark the Release as the repository's latest: auto (not in a source repository), true or false"
+        type: string
+        default: auto
+      pages-branch:
+        description: A branch to publish the site of each approved version to, under /<number>/v<version>/
+        type: string
+        default: ""
+      site-dir:
+        description: Where techwright site build writes the site (default techwright ci site-dir)
+        type: string
+        default: ""
+      python-version:
+        type: string
+        default: "3.14"
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    name: Release ${{ github.ref_name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0  # every tag: the revision history reads them
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+      - run: python -m pip install "${{ inputs.techwright }}"
+      - name: The document and version of the tag
+        id: tag
+        run: techwright ci tag "${GITHUB_REF_NAME}" >> "$GITHUB_OUTPUT"
+      - name: Is it released already?
+        id: done
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "${GITHUB_REF_NAME}" --json assets --jq '.assets | length' 2>/dev/null | grep -qv '^0$'; then
+            echo "released=true" >> "$GITHUB_OUTPUT"
+            echo "The server has released ${GITHUB_REF_NAME} already"
+          fi
+      - name: Freeze it
+        if: steps.done.outputs.released != 'true'
+        id: freeze
+        run: |
+          page=$(techwright ci page "${{ steps.tag.outputs.number }}")
+          echo "page=$page" >> "$GITHUB_OUTPUT"
+          techwright release "$page" --version "${{ steps.tag.outputs.version }}" --out release
+      - name: The GitHub Release
+        if: steps.done.outputs.released != 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          latest="${{ inputs.latest }}"
+          if [ "$latest" = auto ]; then
+            latest=$([ "$(techwright ci source-repo)" = true ] && echo false || echo true)
+          fi
+          subject=$(git tag -l --format='%(contents:subject)' "${GITHUB_REF_NAME}")
+          {
+            echo "${subject#Approve }"
+            echo
+            git tag -l --format='%(contents:body)' "${GITHUB_REF_NAME}"
+            echo
+            echo '```'
+            cat release/SHA256SUMS
+            echo '```'
+          } > notes.md
+          gh release create "${GITHUB_REF_NAME}" release/*.* release/SHA256SUMS --verify-tag \
+            --title "${subject#Approve }" --notes-file notes.md --latest="$latest"
+      - name: The site of this version, on the pages branch
+        if: inputs.pages-branch != '' && steps.done.outputs.released != 'true'
+        run: |
+          techwright site build
+          target="${{ steps.tag.outputs.number }}/v${{ steps.tag.outputs.version }}"
+          git fetch origin "${{ inputs.pages-branch }}" && git worktree add pages "origin/${{ inputs.pages-branch }}" \
+            || git worktree add --orphan -b "${{ inputs.pages-branch }}" pages
+          built="${{ inputs.site-dir }}"; built="${built:-$(techwright ci site-dir)}"
+          mkdir -p "pages/$target" && cp -r "$built/." "pages/$target/"
+          cd pages
+          git add -A
+          git -c user.name="github-actions[bot]" -c user.email="41898282+github-actions[bot]@users.noreply.github.com" \
+            commit -q -m "Site of ${GITHUB_REF_NAME}"
+          git push origin "HEAD:refs/heads/${{ inputs.pages-branch }}"

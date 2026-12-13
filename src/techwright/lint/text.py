@@ -19,6 +19,8 @@ _GAP = "\ufffc"  # stands in for inline code and inline HTML, which are not pros
 _NAME = re.compile(r"(?<![\w])[\w-]+(?:[./\\][\w-]+)+")
 # techwright directives ([[INCLUDE: a.md]], [[IF: x]]) and callout markers ([!NOTE]) are markup, not prose.
 _MARKUP = re.compile(r"\[\[[A-Z-]+\b[^\]]*\]\]|\[![A-Za-z]+\]")
+# A wiki link's page name ([[mqtt-over-tls|MQTT over TLS]], [[c4:node.uplink]]) is a name; its text is prose.
+_WIKI = re.compile(r"\[\[[^\]|\n]+\|?")
 # Maths ($E = mc^2$, $$...$$) is not prose either. A dollar before a space or a digit is money, not maths.
 _MATH = re.compile(r"\$\$.+?\$\$|(?<![\\$\w])\$(?=[^\s\d$])[^$\n]*?(?<=[^\s\\$])\$(?![\w$])")
 
@@ -70,7 +72,7 @@ class _Builder:
 
 
 def _mask(text: str) -> str:
-    for pattern in (_MATH, _URL, _EMAIL, _NAME, _MARKUP):
+    for pattern in (_MATH, _URL, _EMAIL, _NAME, _MARKUP, _WIKI):
         text = pattern.sub(lambda m: " " * len(m.group(0)), text)
     return text
 

@@ -8,7 +8,7 @@ width: 1800
 columns: 4
 footer:
   left: Diagram gallery
-  right: docs/guide/13_writing_posters.md, Which tool for which diagram
+  right: docs/user/tutorials/writing-a-poster.md, Which tool for which diagram
 ---
 
 ## Introduction {.abstract}

@@ -49,7 +49,9 @@ def settings_from_config(config_path: str | None) -> RuntimeSettings:
 
 
 def make_runtime(settings: RuntimeSettings) -> Runtime:
-    return Runtime(image.image_ref(), docker=settings.docker or "docker", wsl_distro=settings.wsl_distro)
+    runtime = Runtime(image.image_ref(), docker=settings.docker or "docker", wsl_distro=settings.wsl_distro)
+    runtime.registry = image.registry(settings.image)
+    return runtime
 
 
 def _common(parser: argparse.ArgumentParser) -> None:
@@ -71,6 +73,12 @@ def tools_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="Also build the science image, for the molecule, smith, plasmid and other fences",
     )
+    pull = commands.add_parser("pull", help="Pull this techwright's images from the registry instead of building them")
+    pull.add_argument("--science", action="store_true", help="The science image too")
+    push = commands.add_parser("push", help="Push the images built here to a registry, by hash (for CI)")
+    push.add_argument("--registry", required=True, help="Such as ghcr.io/markbac")
+    push.add_argument("--tag", action="append", default=[], help="Another tag as well, such as v0.2.0 or v0 (repeat)")
+    push.add_argument("--science", action="store_true", help="The science image too")
     commands.add_parser("status", help="Show the image tag, size and the version of each tool in it")
     commands.add_parser("prune", help="Remove tool images left by earlier techwright versions")
     commands.add_parser("lock", help="Download the tools in tools.lock and record their checksums")
@@ -106,6 +114,18 @@ def _tools_action(args: argparse.Namespace, runtime: Runtime) -> int:
         image.build(runtime, ca_file=args.ca_file, no_cache=args.no_cache)
         if args.science:
             image.build_science(runtime, no_cache=args.no_cache)
+    elif args.action == "pull":
+        wanted = [runtime.image, *([image.science_ref()] if args.science else [])]
+        where = runtime.registry or image.REGISTRY
+        for local in wanted:
+            if not image.pull(runtime, local, where):
+                _error(f"{image.remote_ref(local, where)} could not be pulled: build it with `techwright tools build`")
+                return 1
+            print(f"pulled {image.remote_ref(local, where)}")
+    elif args.action == "push":
+        for local in [runtime.image, *([image.science_ref()] if args.science else [])]:
+            for name in image.push(runtime, local, args.registry.rstrip("/"), args.tag):
+                print(f"pushed {name}")
     elif args.action == "status":
         return _status(runtime)
     elif args.action == "prune":

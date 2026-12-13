@@ -195,6 +195,27 @@ def _site(project, engine_name, pandoc_runtime):
 
 
 @needs_sh
+def test_a_book_page_that_only_includes_its_chapters_is_named_by_its_title(tmp_path, pandoc_runtime):
+    # An arc42 space: index.md is the controlled document, and includes the twelve chapters.
+    (tmp_path / "arch").mkdir()
+    (tmp_path / "arch" / "index.md").write_text(
+        "---\ntitle: Pump architecture\n---\n\n[[INCLUDE: 01-goals.md]]\n", encoding="utf-8"
+    )
+    (tmp_path / "arch" / "01-goals.md").write_text("---\ntitle: Goals\n---\n\n# 1 Goals\n\nText.\n", encoding="utf-8")
+    (tmp_path / "techwright.yml").write_text(
+        "project: {name: Pumps}\ndocuments:\n  arch: {sources: [arch/index.md]}\nsite: {engine: mkdocs}\n",
+        encoding="utf-8",
+    )
+    config = load_config(tmp_path / "techwright.yml")
+    engine_for("mkdocs", config.site.dir).scaffold("Pumps")
+    generate_site(config, lambda: pandoc_runtime)
+    nav = yaml.safe_load((tmp_path / "site" / MKDOCS_NAV).read_text(encoding="utf-8"))["nav"]
+    assert nav[-1] == {"Pump architecture": "arch/index.md"}
+    page = (tmp_path / "site" / "docs" / "arch" / "index.md").read_text(encoding="utf-8")
+    assert "# 1 Goals" in page and "title: Goals" not in page  # the chapter's front matter is its own
+
+
+@needs_sh
 def test_mkdocs_pages_have_admonitions_links_pictures_and_captions(project, pandoc_runtime):
     config, runtime = _site(project, "mkdocs", pandoc_runtime)
     engine, written = generate_site(config, runtime)

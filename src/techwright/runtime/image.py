@@ -2,7 +2,12 @@
 
 The ``Dockerfile`` and the files it copies ship inside the package (``runtime/definition/``). The image
 tag is a hash of that folder, so a new techwright release that changes the toolchain gets a new tag and
-rebuilds, and one that does not reuses the image. Nothing has to be published or stored.
+rebuilds, and one that does not reuses the image.
+
+An image that is not here is first pulled from a registry, by the same hash: techwright's own CI publishes
+both images to ``ghcr.io/markbac`` (see ``tools.yml``). Only when the registry does not have it, or cannot be
+reached, is it built. ``runtime.image`` in techwright.yml (or ``TECHWRIGHT_IMAGE_REGISTRY``) names another
+registry, or ``none`` to always build.
 """
 
 from __future__ import annotations
@@ -28,6 +33,9 @@ OLD_IMAGE_NAME = "py-doc-tools"  # its name when techwright was called py-doc: l
 IMAGE_DIR = Path(__file__).parent / "definition"
 LOCK_FILE = IMAGE_DIR / "tools.lock"
 BUILD_TIMEOUT = 3 * 3600.0
+REGISTRY = "ghcr.io/markbac"  # where techwright's CI publishes the images, by hash
+REGISTRY_VARIABLE = "TECHWRIGHT_IMAGE_REGISTRY"
+NO_REGISTRY = ("none", "off", "false", "")
 _PROXY_VARIABLES = ("HTTP_PROXY", "HTTPS_PROXY", "NO_PROXY", "http_proxy", "https_proxy", "no_proxy")
 
 
@@ -75,6 +83,53 @@ def science_ref() -> str:
     return f"{SCIENCE_NAME}:{digest.hexdigest()[:12]}"
 
 
+def registry(setting: str | None = None) -> str | None:
+    """The registry images are pulled from: the environment's, else the setting, else techwright's own.
+    None when pulling is turned off."""
+    chosen = os.environ.get(REGISTRY_VARIABLE)
+    if chosen is None:
+        chosen = setting if setting is not None else REGISTRY
+    chosen = chosen.strip().rstrip("/")
+    return None if chosen.lower() in NO_REGISTRY else chosen
+
+
+def remote_ref(local: str, where: str) -> str:
+    """The name in a registry of a local image name: ``ghcr.io/markbac/techwright-tools:<hash>``."""
+    return f"{where}/{local}"
+
+
+def pull(runtime: Runtime, local: str, where: str | None) -> bool:
+    """Pull ``local`` (name:hash) from the registry and give it its local name. False when the registry does
+    not have it or cannot be reached: the caller builds it."""
+    if not where:
+        return False
+    remote = remote_ref(local, where)
+    logger.info("Pulling %s, the image for this techwright, instead of building it", remote)
+    try:
+        found = runtime.engine(["pull", "--quiet", remote], check=False, timeout=BUILD_TIMEOUT)
+    except ToolTimeout:
+        logger.warning("Pulling %s took too long: building it instead", remote)
+        return False
+    if found.returncode != 0:
+        logger.info("%s is not in the registry (or it cannot be reached): building it instead", remote)
+        return False
+    runtime.engine(["tag", remote, local], timeout=STARTUP_TIMEOUT)
+    return True
+
+
+def push(runtime: Runtime, local: str, where: str, extra_tags: list[str] | None = None) -> list[str]:
+    """Push a local image to a registry under its hash tag, and under each extra tag (a version, such as
+    ``v0.2.0``, or a moving major tag, ``v0``). Returns the names pushed."""
+    name = local.split(":", 1)[0]
+    pushed = []
+    for tag in [local.split(":", 1)[1], *(extra_tags or [])]:
+        remote = f"{where}/{name}:{tag}"
+        runtime.engine(["tag", local, remote], timeout=STARTUP_TIMEOUT)
+        runtime.engine(["push", "--quiet", remote], timeout=BUILD_TIMEOUT)
+        pushed.append(remote)
+    return pushed
+
+
 def science_exists(runtime: Runtime) -> bool:
     found = runtime.engine(["image", "inspect", science_ref()], check=False, timeout=STARTUP_TIMEOUT)
     return found.returncode == 0
@@ -82,7 +137,7 @@ def science_exists(runtime: Runtime) -> bool:
 
 def build_science(runtime: Runtime, *, no_cache: bool = False) -> None:
     """Build the science image on top of the tool image, building that first when it is not there."""
-    ensure(runtime)
+    ensure(runtime, where=getattr(runtime, "registry", None))
     with tempfile.TemporaryDirectory(prefix="techwright-science-") as folder:
         context = Path(folder) / "context"
         shutil.copytree(SCIENCE_DIR, context, ignore=shutil.ignore_patterns("__pycache__"))
@@ -105,7 +160,7 @@ def build_science(runtime: Runtime, *, no_cache: bool = False) -> None:
 
 def ensure_science(runtime: Runtime) -> str:
     """The science image's tag, building the image first when it is not here."""
-    if not science_exists(runtime):
+    if not science_exists(runtime) and not pull(runtime, science_ref(), getattr(runtime, "registry", None)):
         logger.info(
             "A fence needs the science image %s, which is not built here yet, so it is being built now", science_ref()
         )
@@ -273,9 +328,12 @@ def build(runtime: Runtime, *, ca_file: Path | None = None, no_cache: bool = Fal
     logger.info("Built %s in %s", runtime.image, progress.elapsed())
 
 
-def ensure(runtime: Runtime, *, allow_build: bool = True) -> None:
-    """Make sure the image exists, building it when allowed. Otherwise say what to run."""
+def ensure(runtime: Runtime, *, allow_build: bool = True, where: str | None = None) -> None:
+    """Make sure the image exists: pulled from the registry ``where`` when it has it, else built when allowed.
+    Otherwise say what to run."""
     if exists(runtime):
+        return
+    if pull(runtime, runtime.image, where):
         return
     if not allow_build:
         raise EnvironmentProblem(f"The tool image '{runtime.image}' is not built here. Run `techwright tools build`")

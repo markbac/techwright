@@ -4,7 +4,17 @@ name: Tool image
 # host. Runs when the image definition, the diagram tools or the pandoc finishing change, once a week (a
 # tool can break without a change here, through a Debian package), and by hand. The image takes 5 to 30
 # minutes to build.
+#
+# On main, when an image's definition changes, the publish job pushes the tool and science images to GHCR
+# (ghcr.io/<owner>/techwright-tools and -science), tagged by the hash of their definition. techwright pulls the
+# image whose hash it needs instead of building it (runtime/image.py), so docs repositories need not build it.
 on:
+  push:
+    branches: [main]
+    paths:
+      - "src/techwright/runtime/definition/**"
+      - "src/techwright/runtime/science/**"
+      - ".github/workflows/tools.yml"
   pull_request:
     paths:
       - "src/techwright/runtime/**"
@@ -28,8 +38,33 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  publish:
+    name: Publish the images to GHCR
+    if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.14"
+      - run: python -m pip install -e .
+      - name: Sign in to GHCR
+        run: echo "${{ secrets.GITHUB_TOKEN }}" | docker login ghcr.io --username "${{ github.actor }}" --password-stdin
+      - name: Build the images, or pull them when GHCR has this hash already
+        env:
+          TECHWRIGHT_IMAGE_REGISTRY: ghcr.io/${{ github.repository_owner }}
+        run: |
+          techwright tools pull --science || techwright tools build --science
+      - name: Push them by hash
+        run: techwright tools push --science --registry "ghcr.io/${{ github.repository_owner }}"
+
   image:
     name: Build the image and draw with it
+    if: github.event_name != 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 75
     steps:

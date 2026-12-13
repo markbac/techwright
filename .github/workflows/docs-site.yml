@@ -1,0 +1,79 @@
+name: Docs site
+
+# Reusable: called on a push to the default branch, to build the site of the docs (techwright site build) and
+# publish it to GitHub Pages: the "latest" view.
+#   uses: markbac/techwright/.github/workflows/docs-site.yml@v0
+# A repository whose Pages already publishes a site (the code's) sets pages-path: the built site is then kept as an
+# artifact, docs-site-<pages-path>, for that site's own workflow to put under /<pages-path>/, as Pages takes one
+# site per repository.
+on:
+  workflow_call:
+    inputs:
+      techwright:
+        type: string
+        default: "techwright[web] @ git+https://github.com/markbac/techwright@v0"
+      working-directory:
+        type: string
+        default: "."
+      site-dir:
+        description: Where techwright site build writes the site, below working-directory (default techwright ci site-dir)
+        type: string
+        default: ""
+      pages-path:
+        description: A path of an existing Pages site to publish under, such as docs (default the whole site)
+        type: string
+        default: ""
+      python-version:
+        type: string
+        default: "3.14"
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build the site
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+      - run: python -m pip install "${{ inputs.techwright }}"
+      - name: Build the site (the tool image is pulled from GHCR, not built)
+        id: site
+        run: |
+          techwright site build
+          echo "dir=${{ inputs.working-directory }}/${{ inputs.site-dir || '$(techwright ci site-dir)' }}" >> "$GITHUB_OUTPUT"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+        if: inputs.pages-path == ''
+      - uses: actions/upload-pages-artifact@fc324d3547104276b827a68afc52ff2a11cc49c9 # v5.0.0
+        if: inputs.pages-path == ''
+        with:
+          path: ${{ steps.site.outputs.dir }}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: inputs.pages-path != ''
+        with:
+          name: docs-site-${{ inputs.pages-path }}
+          path: ${{ steps.site.outputs.dir }}
+          retention-days: 30
+
+  deploy:
+    name: Publish to GitHub Pages
+    if: inputs.pages-path == ''
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

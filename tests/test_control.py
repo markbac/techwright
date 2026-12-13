@@ -230,3 +230,25 @@ def test_owners_and_admins_are_told_once(workspace):
     assert [n["text"] for n in store.notifications(admin.id)] == [
         "Document number DOC-001 is used in alpha and beta: give one of them another number"
     ]
+
+
+def test_under_control_a_blueprint_s_statuses_give_way_to_document_control(tmp_path):
+    # The Diátaxis statuses are draft, stub, review and published; document control's are Draft, In review, ...
+    # A space with both checks its status once, by document control's list.
+    text = page(title="Pumps", type="tutorial", topic="pumps", owner="ann", status="In review")
+    text = text.replace(
+        "Text.", "## What you will build\n\nBy the end, you will have a pump.\n\n## Steps\n\n1. Fit it."
+    )
+    for name, level in (("guide", "light"), ("plain", "none")):
+        (tmp_path / name / "tutorials").mkdir(parents=True)
+        (tmp_path / name / "tutorials" / "pumps.md").write_text(text, encoding="utf-8")
+    (tmp_path / "techwright.yml").write_text(
+        "project:\n  name: Docs\nspaces:\n"
+        "  guide:\n    path: guide\n    blueprint: diataxis\n    control: light\n"
+        "  plain:\n    path: plain\n    blueprint: diataxis\n    control: none\n",
+        encoding="utf-8",
+    )
+    config = load_config(tmp_path / "techwright.yml")
+    report = DocLinter(config=config.lint, engine="builtin").lint_paths([tmp_path / "guide", tmp_path / "plain"])
+    status = [(i.file.parent.parent.name, i.message) for i in report.issues if "status" in i.message.lower()]
+    assert status == [("plain", status[0][1])] and "In review" in status[0][1]  # only the blueprint's own list

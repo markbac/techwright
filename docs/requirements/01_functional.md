@@ -1,5 +1,8 @@
 ---
 title: Functional requirements
+owner: markbac
+review_due: 2027-06-30
+status: Draft
 ---
 
 # Functional requirements
@@ -222,6 +225,23 @@ title: Functional requirements
 | FR-247 | Approving shall merge the change. On GitHub it shall squash-merge the pull request and record the approval as a comment. Elsewhere it shall squash-merge on the server, refusing a clash. It shall then set the page's version and `status: Approved`, commit the page as the approver, and tag the commit `<document_number>/v<version>`. The tag shall record the approver, the page, the code version it applies to and the level. The author may approve. `techwright approve` shall do the same on the command line. | Must | Met |
 | FR-248 | The `revision-history` generator shall list a document's approved versions from its tags: date, approver, code version and the sections changed since the version before. `techwright releases` shall list them too. | Must | Met |
 | FR-249 | An approved version shall be frozen once, from its tag, into the formats of `release_formats`, Word and PDF by default. `SHA256SUMS` and `release.json` shall go with the files. Freezing it again shall be refused, and `techwright release --verify` shall check the files. On GitHub the files shall go to a GitHub Release of the tag. Elsewhere they shall be committed in `releases/<number>/<version>/`. | Must | Met |
-| FR-250 | `techwright web` shall serve a library at `/library`. It shall list the approved versions of controlled documents, with their frozen files, to the people who may read each page. Drafts shall not be in it. | Must | Met |
+| FR-250 | The library page of `techwright web` (`/library`) shall list the approved versions of controlled documents and their frozen files. Each person shall see only the pages they may read, and no drafts. | Must | Met |
 | FR-251 | In a source repository (spaces in folders, none the whole project), a document's `applies_to` shall default to the latest code tag, and document tags shall not count as code tags. Its GitHub Release shall not be marked as the repository's latest. Approve shall merge a pull request only when it touches nothing but the spaces' folders and document control's own files. It shall merge as the GitHub App, a ruleset bypass actor, where the server has the App's key. | Must | Met |
+| FR-252 | techwright shall pull a missing tool or science image from a registry by the hash of its definition before it builds it. The registry shall default to `ghcr.io/markbac` and be set by `runtime.image` or `TECHWRIGHT_IMAGE_REGISTRY`, where `none` turns pulling off. Building shall stay the fallback. | Must | Met |
+| FR-253 | techwright's CI shall publish both images to the GitHub Container Registry (GHCR), tagged by hash, when their definition changes on `main`. A release shall also tag them with its version and major version. `techwright tools pull` and `tools push` shall do the same by hand. | Must | Met |
+| FR-254 | techwright shall provide the reusable workflows `docs-check`, `docs-site`, `docs-release` and `docs-review-due`, each with its actions pinned to commits. They shall take the techwright to install, the working folder and, for the check, a space. | Must | Met |
+| FR-255 | `docs-check` shall run `check` and lint on the space's folders, send the lint issues to code scanning, and keep one comment on the pull request with the section changes. Outside GitHub it shall skip code scanning and the comment. | Must | Met |
+| FR-256 | `docs-release` shall freeze the version of a document tag and make a GitHub Release with the files and their checksums. The Release shall not be the repository's latest in a source repository. Where the Release has its files already, it shall do nothing. | Must | Met |
+| FR-257 | `docs-site` shall publish the site to GitHub Pages, or keep it as an artifact for another Pages site to put under a sub-path. `docs-release` may publish each approved version's site under `/<number>/v<version>/` of a branch. | Should | Met |
+| FR-258 | `docs-review-due` shall keep one open issue listing the documents whose review is overdue or due soon, and close it when there are none. | Should | Met |
+| FR-259 | `techwright init --workflows` shall write the callers, pinned to techwright's major tag, and a Dependabot file for GitHub Actions. In a source repository it shall write one check caller for each space, filtered to that space's folder. It shall keep any file that is there. | Must | Met |
+| FR-260 | `techwright web` shall take GitHub's push webhook at `/hooks/github` and pull the pushed branch's worktrees at once. It shall refuse a delivery whose signature does not match `TECHWRIGHT_WEB_GITHUB_WEBHOOK_SECRET`. With a secret, it shall poll every ten minutes as a fallback. | Should | Met |
+| FR-261 | A tag `vMAJOR.MINOR.PATCH` shall release techwright only when it matches `techwright.__version__`. The release shall move the major tag, such as `v0`, to it. | Must | Met |
+| FR-262 | techwright's own user guide shall be a space with the Diátaxis blueprint and light control: each page a tutorial, how-to guide, reference page or explanation. Each page shall have a topic and sit in its kind's folder. Its coverage page shall show each topic's kinds of page. | Must | Met |
+| FR-263 | techwright's own architecture shall be a space with the arc42 blueprint under controlled document control. It shall have the twelve chapters, one decision record for each decision, a glossary, and the generated C4 pages, from a model in `model/workspace.dsl`. Its index page shall be document PD-AD-001, built into one document from the chapters. | Must | Met |
+| FR-264 | techwright's requirements shall be a space with the requirements blueprint and light control, with its traceability page generated. Every numbered document of the repository shall be in `doc-numbers.yml`. | Must | Met |
+| FR-265 | In a space under document control, a blueprint's own list of `status` values shall not apply, so a page is checked against document control's statuses only. | Must | Met |
+| FR-266 | A file brought in by `[[INCLUDE:]]` shall leave its own front matter out of the including document, keeping the line numbers of what follows. | Must | Met |
+| FR-267 | A page of `techwright web`, such as `/library`, shall send a person who is signed out to the sign-in page. The API shall answer such a request with status 401. | Must | Met |
+| FR-268 | Lint shall not report an include of a page a generator writes as missing. It shall not check such a page against the structure rules or as prose. The page name of a wiki link shall not be checked as prose, though its text shall. The examples shall have a space for each of the Diátaxis, requirements, arc42 and PARA blueprints. | Must | Met |
 

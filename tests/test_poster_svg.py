@@ -147,14 +147,14 @@ def test_a_single_node_tree():
 
 
 def test_every_native_block_is_registered_and_in_the_posters_chapter():
-    chapter = (ROOT / "docs" / "guide" / "12_posters.md").read_text(encoding="utf-8")
+    chapter = (ROOT / "docs" / "user" / "reference" / "posters.md").read_text(encoding="utf-8")
     first_cells = re.findall(r"^\| (`[^|]+`) \|", chapter, re.M)  # a row may name two blocks: `pyramid`, `cone`
     documented = {name for cell in first_cells for name in re.findall(r"`([a-z0-9-]+)`", cell)}
     expected = {"cards", "lcd", "segments", "flow", "lanes", "figure", "timeline", "chart", "qr", "barcode"}
     expected |= {"steps", "gallery", "progress", "checklist", "compare", "people", "highlight"}
     assert expected <= set(BLOCKS)
     missing = set(BLOCKS) - documented
-    assert not missing, f"blocks not in the Poster blocks table of 12_posters.md: {sorted(missing)}"
+    assert not missing, f"blocks not in the Poster blocks table of reference/posters.md: {sorted(missing)}"
 
 
 @pytest.mark.parametrize("name", sorted(BLOCKS))

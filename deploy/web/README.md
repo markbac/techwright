@@ -29,7 +29,7 @@ nano .env              # check TECHWRIGHT_DATA, set TECHWRIGHT_WEB_PASSWORD (the
 ./deploy.sh            # builds both images, checks them, starts the service
 ```
 
-Then open `http://<server>:8888/`. Sign in as `admin` with the password from `.env`, change it under **Account**, and add an account for each person under **Users**. People can also sign in with GitHub: see the techwright web chapter of the user guide (`docs/guide/16_web.md`), which also covers roles and notifications.
+Then open `http://<server>:8888/`. Sign in as `admin` with the password from `.env`, change it under **Account**, and add an account for each person under **Users**. People can also sign in with GitHub: see the techwright web chapter of the user guide (`docs/user/reference/web.md`), which also covers roles and notifications.
 
 An existing server keeps working: its old shared password becomes the password of `admin` on the first start of this version.
 

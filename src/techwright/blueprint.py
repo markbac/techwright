@@ -80,10 +80,15 @@ class Blueprint:
     def skeleton(self) -> Path:
         return self.folder / "skeleton"
 
-    def rules_for(self, space: Path) -> list[StructureRule]:
-        """The blueprint's lint rules, for the pages below ``space`` only; and a page in a type's folder is of that type."""
+    def rules_for(self, space: Path, *, controlled: bool = False) -> list[StructureRule]:
+        """The blueprint's lint rules, for the pages below ``space`` only; and a page in a type's folder is of that type.
+
+        In a space under document control (``controlled``), the statuses of document control apply (Draft, In review,
+        Approved, ...), checked by its own rule, so the blueprint's list of ``status`` values is left out."""
         space = Path(space).resolve()
         rules = [replace(rule, folder=space) for rule in self.rules]
+        if controlled:
+            rules = [_without_status_values(rule) for rule in rules]
         for kind, page_type in self.types.items():
             if page_type.folder not in (".", ""):
                 fields = (Field("type", True, (kind,)),)
@@ -212,6 +217,13 @@ def parse(data: Any, folder: Path, name: str) -> Blueprint:
         archive=str(data["archive"]).strip("/") if data.get("archive") else None,
         generators=tuple(dict(g) for g in generators), numbering=numbering,
     )  # fmt: skip
+
+
+def _without_status_values(rule: StructureRule) -> StructureRule:
+    if rule.type != "front-matter" or not rule.fields:
+        return rule
+    fields = tuple(replace(f, values=None) if f.name == "status" else f for f in rule.fields)
+    return replace(rule, fields=fields)
 
 
 def render(template: str, values: dict[str, str], today: datetime.date | None = None) -> str:

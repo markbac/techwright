@@ -123,6 +123,15 @@ def test_the_index_is_rebuilt_from_the_command_line(root, capsys):
     assert "indexed   3 page(s)" in capsys.readouterr().out
 
 
+@pytest.mark.parametrize("path", ["/", "/capture", "/library"])
+def test_a_page_sends_someone_signed_out_to_sign_in(root, path):
+    Store(hub_file(root)).add_user("alice", "Alice", "a@example.com", password=PASSWORD, admin=True)
+    with server(root) as client:
+        page = client.get(path, follow_redirects=False)
+        assert page.status_code == 303 and page.headers["location"] == "/login"
+        assert client.get("/api/library").status_code == 401  # the API is not a page
+
+
 def test_the_capture_page_can_be_added_to_a_home_screen(root):
     store = Store(hub_file(root))
     store.add_user("alice", "Alice", "a@example.com", password=PASSWORD, admin=True)

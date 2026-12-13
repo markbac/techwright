@@ -8,7 +8,7 @@ width: 1800
 columns: 3
 footer:
   left: Space and particle blocks
-  right: docs/guide/12_posters.md, Poster blocks
+  right: docs/user/reference/posters.md, Poster blocks
 ---
 
 ## Introduction {.abstract}

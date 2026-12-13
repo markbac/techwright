@@ -342,7 +342,7 @@ def test_the_web_editor_knows_every_documented_directive():
     import re
 
     documented = set()
-    for path in (ROOT / "docs" / "guide").glob("*.md"):
+    for path in (ROOT / "docs" / "user").rglob("*.md"):
         documented |= set(re.findall(r"^\[\[([A-Z][A-Z-]*)", path.read_text(encoding="utf-8"), re.M))
     known = set(re.findall(r'"([A-Z][A-Z-]*)"', MODE.split("const KNOWN", 1)[1].split(");", 1)[0]))
     assert documented and documented <= known, documented - known
@@ -395,7 +395,7 @@ def test_example_projects_are_offered_and_copied(client, root):
 def test_the_documentation_sample_builds_from_its_own_config(client, root):
     client.post("/api/samples", json={"name": "techwright-docs"})
     project = root / "techwright-docs"
-    assert (project / "techwright.yml").is_file() and (project / "docs" / "guide" / "00_introduction.md").is_file()
+    assert (project / "techwright.yml").is_file() and (project / "docs" / "user" / "index.md").is_file()
     from techwright.config import load_config
 
     config = load_config(project / "techwright.yml")

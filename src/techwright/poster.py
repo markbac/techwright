@@ -1,6 +1,6 @@
 """``techwright poster``: one self-contained HTML poster from a Markdown file.
 
-The conventions are in docs/guide/12_posters.md. The settings come in layers (see poster_settings), the
+The conventions are in docs/user/reference/posters.md. The settings come in layers (see poster_settings), the
 blocks are in poster_blocks and the colours and fonts in poster_themes. Includes, conditions, variables,
 captions and callouts are written as in every other techwright document.
 """

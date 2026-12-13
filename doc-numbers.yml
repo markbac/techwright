@@ -1,0 +1,16 @@
+# Document numbers given out by `techwright new`. Commit this file with the new document, so the
+# next number cannot be taken twice. A number is [prefix-][type-]NNN, one counter for every type.
+prefix: ''
+documents:
+- number: PD-AD-001
+  title: techwright architecture
+  file: docs/architecture/index.md
+- number: PD-DG-001
+  title: techwright diagram gallery
+  file: docs/gallery/00_introduction.md
+- number: PD-RS-001
+  title: techwright requirements specification
+  file: docs/requirements/00_introduction.md
+- number: PD-UG-001
+  title: techwright user guide
+  file: docs/user/index.md

@@ -13,6 +13,7 @@ from dataclasses import dataclass
 from importlib import resources
 from pathlib import Path, PurePosixPath
 
+import anyio
 from fastapi import FastAPI, File, Form, Query, Request, UploadFile, WebSocket
 from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response
 from pydantic import BaseModel
@@ -24,6 +25,7 @@ from ..config import CONFIG_NAMES
 from ..hub.backup import nightly
 from ..hub.reminders import daily as review_reminders
 from ..hub.changes import Changes
+from ..hub import webhook
 from ..hub.github import GitHubApp
 from ..hub.live import QUIET as LIVE_QUIET
 from ..hub.index import Index
@@ -94,6 +96,7 @@ class Settings:
     backup_hour: int = 2  # the hour of the night they are made, local time
     reminder_hour: int = 8  # when owners are told of documents due for review, local time (document control)
     freeze_on_approve: bool = True  # build an approved version's frozen files in a job, then publish them
+    webhook_secret: str = ""  # GitHub's webhook secret: /hooks/github brings a push in at once (through a relay)
     live_quiet: float = LIVE_QUIET  # seconds with no live edits before the document is written to its file
     arranger: object = None  # what starts Structurizr Local to arrange views (an Arranger); replaced in tests
 
@@ -229,6 +232,25 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
         previews.close()  # the preview worker stops with the server
 
     app = FastAPI(title="techwright web", version=__version__, docs_url=None, redoc_url=None, lifespan=lifespan)
+
+    @app.post(webhook.PATH)
+    async def github_webhook(request: Request):
+        """A delivery of GitHub's webhook, forwarded by a relay: a push to a branch here is pulled at once."""
+        body = await request.body()
+        if not webhook.signed(settings.webhook_secret, body, request.headers.get("X-Hub-Signature-256")):
+            return JSONResponse({"error": "The signature does not match the webhook's secret"}, 401)
+        event = request.headers.get("X-GitHub-Event", "")
+        if event == "ping":
+            return {"ok": True}
+        try:
+            payload = json.loads(body or b"{}")
+        except ValueError:
+            return JSONResponse({"error": "Not JSON"}, 400)
+        found = await anyio.to_thread.run_sync(lambda: webhook.pushed(event, payload, worktrees()))
+        for worktree in found:
+            saver.due(worktree)
+        return {"pulling": [workspace.relative(w) for w in found]}
+
     app.state.workspace, app.state.jobs, app.state.previews, app.state.people = workspace, jobs, previews, people
     app.state.saver, app.state.changes, app.state.live, app.state.index = saver, changes, live, wiki_index
     install(app, people)
