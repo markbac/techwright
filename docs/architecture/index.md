@@ -2,7 +2,7 @@
 title: techwright architecture
 subtitle: How the documentation toolset is built
 author: Mark Bacon
-status: Draft
+status: Approved
 document_number: PD-AD-001
 owner: markbac
 approvers: [markbac]
@@ -10,6 +10,7 @@ review_due: 2027-06-30
 release_formats: [docx, pdf, html]
 description: The structure of techwright, how a document is built, where its tools run, and the decisions behind them.
 keywords: [techwright, architecture, C4, arc42]
+version: 1.0.0
 ---
 
 <!-- The architecture of techwright in the twelve chapters of arc42, one file each. This page is the controlled
