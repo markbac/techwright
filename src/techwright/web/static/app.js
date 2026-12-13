@@ -555,10 +555,17 @@ async function rename(path) {
 async function remove(path, dir) {
   const ok = await confirmBox("Delete", `Delete ${dir ? "the folder" : ""} ${path}${dir ? " and everything in it" : ""}? This cannot be undone.`);
   if (!ok) return;
-  await api("DELETE", "/api/path" + q({ path }));
-  for (const doc of [...state.docs.values()]) if (doc.path === path || doc.path.startsWith(path + "/")) closeDoc(doc.path, true);
-  if (!path.includes("/")) return loadProjects();
-  await refreshProject(path);
+  try {
+    await api("DELETE", "/api/path" + q({ path }));
+  } finally {  // what is shown follows what is there, even when the server said no
+    for (const doc of [...state.docs.values()]) if (doc.path === path || doc.path.startsWith(path + "/")) await closeDoc(doc.path, true);
+    if (!path.includes("/")) {
+      state.open.delete(path); delete state.trees[path]; store.set("open", [...state.open]);
+      if (typeof homeProject !== "undefined" && homeProject === path) { homeProject = null; store.set("home", null); }
+      await loadProjects();
+      if (!state.active) showActive();
+    } else await refreshProject(path);
+  }
 }
 
 /** A file or folder moved: the open files below it follow it. */
@@ -612,7 +619,7 @@ async function openFile(path, line = null, heading = null) {
           doc.editorDoc = await editor.newLiveDoc(path, { name: me.name, id: me.login }, (others) => {
             doc.others = others;
             if (state.active === doc.path) updateSaveState();
-          });
+          }, () => reopenLive(doc.path));
           doc.live = true;
         } catch (error) { toast(error.message + ": editing without others", true); }
       }
@@ -634,6 +641,16 @@ async function openFile(path, line = null, heading = null) {
   if (!$("[data-body=review]").hidden && typeof showReview === "function") showReview(path).catch(fail);
 }
 
+/** The server refused a live document as an earlier room's, as after it restarted: the file is opened again as
+ * the server has it, so nothing is merged twice. What was typed while the server was away is not kept. */
+async function reopenLive(path) {
+  const was = state.active;
+  await closeDoc(path, true);
+  await openFile(path);
+  if (was && was !== path && state.docs.has(was)) await openFile(was);
+  toast(`${baseName(path)} was opened again from the server, which had restarted. Check your last few words are there.`);
+}
+
 function showActive() {
   const doc = state.docs.get(state.active);
   const wrapper = editor.getWrapperElement();
@@ -646,6 +663,8 @@ function showActive() {
   $("#file-path").textContent = doc.path;
   const markdown = isMarkdown(doc.path) && doc.kind === "text";
   host.classList.toggle("prose", markdown && store.get("prose", true));
+  const reading = store.get("reading", false) && (isMarkdown(doc.path) || isModel(doc.path)) && doc.kind === "text";
+  $("#layout").classList.toggle("reading", reading);
   const model = isModel(doc.path) && doc.kind === "text";  // a Structurizr workspace: its views are the preview
   $("#preview-kind").disabled = !markdown && !model;
   for (const option of $("#preview-kind").options) option.hidden = option.value !== "" && (option.value === "c4") !== model;
@@ -658,7 +677,7 @@ function showActive() {
     wrapper.hidden = false;
     editor.swapDoc(doc.editorDoc);
     editor.refresh();
-    editor.focus();
+    if (!reading) editor.focus();
   } else {
     viewer.hidden = false;
     const raw = "/raw/" + urlPath(doc.path);
@@ -669,7 +688,7 @@ function showActive() {
     );
   }
   updateSaveState();
-  const kind = markdown ? store.get("preview:" + doc.path, store.get("preview-default", ""))
+  const kind = markdown ? store.get("preview:" + doc.path, store.get("preview-default", "")) || (reading ? "document" : "")
     : model ? store.get("preview:" + doc.path, "c4") : "";
   $("#preview-kind").value = kind;
   if (kind) startPreview(doc.path, kind); else stopPreview();
@@ -881,6 +900,7 @@ window.addEventListener("message", (event) => {
     preview.scroll = event.data.techwrightScroll;
     if (preview.id) store.set("scroll:" + preview.id, preview.scroll);
   }
+  if (typeof event.data.techwrightLink === "string" && preview.path) followLink(preview.path, event.data.techwrightLink).catch(fail);
   if (typeof event.data.techwrightView === "string") {  // the view chosen in a model's preview
     preview.view = event.data.techwrightView;
     if (preview.id) store.set("view:" + preview.id, preview.view);

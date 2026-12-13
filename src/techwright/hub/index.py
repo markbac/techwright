@@ -122,6 +122,12 @@ class Index:
             for table in ("pages", "sections", "links", "tasks"):
                 self.db.execute(f"DELETE FROM {table} WHERE path = ?", (relative,))
 
+    def forget(self, prefix: str) -> None:
+        """Forget every page below a folder, as when a whole project is deleted."""
+        with self.lock, self.db:
+            for table in ("pages", "sections", "links", "tasks"):
+                self.db.execute(f"DELETE FROM {table} WHERE substr(path, 1, ?) = ?", (len(prefix), prefix))
+
     def refresh(self) -> int:
         """Index what changed since last time, and forget what is gone. Returns how many files were indexed."""
         known = {row["path"]: row["stamp"] for row in self._run("SELECT path, stamp FROM pages")}

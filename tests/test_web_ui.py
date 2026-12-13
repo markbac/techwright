@@ -133,6 +133,8 @@ def test_the_page_has_the_redesigns_parts():
         'data-group="changes"',
         'data-body="help"',
         "ui.js",
+        'id="reading-toggle"',
+        'id="reading-back"',
     ):
         assert part in page
     assert "--accent: #4f46e5" in (static / "app.css").read_text(encoding="utf-8")  # indigo
@@ -141,3 +143,35 @@ def test_the_page_has_the_redesigns_parts():
     for name in ("index.html", "login.html", "library.html", "capture.html"):  # the logo, and as the tab's icon
         html = (static / name).read_text(encoding="utf-8")
         assert 'href="/static/logo.svg"' in html and 'class="logo" src="/static/logo.svg"' in html
+
+
+def test_deleting_a_whole_project_succeeds_and_forgets_its_pages(root):
+    with server(root) as client:
+        client.post("/api/commit", json={"path": "demo", "message": "First"})
+        assert any(p["path"].startswith("demo/") for p in client.get("/api/pages").json())
+        done = client.delete("/api/path", params={"path": "demo"})
+        assert done.status_code == 200, done.text  # it was a 404, after the folder had gone
+        assert not (root / "demo").exists()
+        assert client.get("/api/projects").json() == []
+        assert client.get("/api/pages").json() == []
+
+
+def test_a_preview_sends_its_links_and_pictures_to_the_page(root, monkeypatch):
+    # The preview is sandboxed: a link to another page, or a picture to enlarge, is sent to the page by message
+    from techwright.web import app as web_app
+
+    assert "techwrightLink" in web_app.LINKS and "techwrightZoom" in web_app.ZOOM
+    output = root / "built.html"
+    output.write_text("<html><body><p><a href='other.md'>Other</a></p></body></html>", encoding="utf-8")
+
+    class Built:
+        def __init__(self, kind):
+            self.kind, self.output, self.source = kind, output, root / "demo" / "page.md"
+
+    with server(root) as client:
+        previews = client.app.state.previews
+        for kind, zoom in (("document", True), ("poster", True), ("deck", False), ("c4", False)):
+            monkeypatch.setattr(previews, "get", lambda _id, kind=kind: Built(kind))
+            page = client.get("/preview/any").text
+            assert ("techwrightZoom" in page) is zoom, kind
+            assert ("techwrightLink" in page) is (kind != "c4"), kind

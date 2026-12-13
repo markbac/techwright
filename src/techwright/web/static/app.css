@@ -473,3 +473,24 @@ button.card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 @media (max-width: 700px) { .find-anything span:not(.ico-search), .status-bar #sb-keys { display: none; } }
 .node .name { flex: 0 1 auto; min-width: 3em; }
 .node .chip, .node .bp { flex: 0 10 auto; min-width: 0; max-width: 11em; overflow: hidden; text-overflow: ellipsis; }
+
+/* A picture or diagram of the preview, over the whole window */
+.zoom { position: fixed; inset: 0; z-index: 70; background: rgba(12, 12, 28, .86); display: flex; flex-direction: column; }
+.zoom-bar { display: flex; align-items: center; gap: 4px; padding: 6px 10px; color: #e0e7ff; background: rgba(30, 27, 75, .9); }
+.zoom-bar button.ghost { color: #e0e7ff; min-width: 32px; }
+.zoom-bar button.ghost:hover { background: rgba(255, 255, 255, .14); color: #fff; }
+.zoom-title { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.zoom-level { font: 12px var(--mono); color: #c7d2fe; min-width: 48px; text-align: right; margin-right: 6px; }
+.zoom-stage { flex: 1; position: relative; overflow: hidden; cursor: grab; touch-action: none; }
+.zoom-stage.dragging { cursor: grabbing; }
+.zoom-img { position: absolute; left: 0; top: 0; transform-origin: 0 0; background: #fff; box-shadow: 0 10px 40px rgba(0, 0, 0, .5);
+  max-width: none; user-select: none; image-rendering: auto; }
+.zoom:focus { outline: none; }
+
+/* Reading: the editor hidden, the preview beside the explorer */
+@media (min-width: 901px) {
+  .layout.reading { grid-template-columns: var(--w-sidebar, 280px) 5px minmax(0, 1fr); }
+  .layout.reading > .editor-pane, .layout.reading > .splitter[data-split="side"] { display: none; }
+}
+.reading-toggle.on { background: var(--accent); color: #fff; }
+.reading-toggle.on:hover { background: var(--accent-strong); color: #fff; }

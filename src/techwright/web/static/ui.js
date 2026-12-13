@@ -241,7 +241,8 @@ function commands() {
   const page = doc && isMarkdown(doc.path) ? doc.path : null;
   const list = [
     ["New project…", () => newProject()], ["Clone a project from Git…", () => cloneProject()], ["Add the example projects…", () => addExamples()],
-    ["Help: the user guide", () => openHelp()], ["Keyboard shortcuts", () => showShortcuts()], ["Light or dark", () => $("#theme-toggle").click()],
+    ["Help: the user guide", () => openHelp()], ["Keyboard shortcuts", () => showShortcuts()],
+    [store.get("reading", false) ? "Show the editor" : "Read: hide the editor", () => setReading(!store.get("reading", false))], ["Light or dark", () => $("#theme-toggle").click()],
     ["The library of approved documents", () => (location.href = "/library")], ["Today's page", () => openToday()], ["Capture a note…", () => captureNote()],
     ["Search every page", () => { showSide("search"); $("#search-input").focus(); }], ["Open tasks", () => { showSide("tasks"); showTasks(); }],
   ];
@@ -269,8 +270,15 @@ function findAnything() {
     const render = () => {
       const words = input.value.toLowerCase().split(/\s+/).filter(Boolean);
       const match = (i) => words.every((w) => (i.title + " " + (i.path || "")).toLowerCase().includes(w));
-      const cmds = all.filter((i) => i.command && match(i)), found = all.filter((i) => !i.command && match(i));
-      shown = (words.length ? [...cmds.slice(0, 8), ...found] : [...found.slice(0, 20), ...cmds]).slice(0, 60);
+      const query = words.join(" ");
+      // How well a title matches: it starts with what was typed, a word of it does, or it is only in there somewhere
+      const score = (i) => { const title = i.title.toLowerCase(), name = (i.path || "").toLowerCase().split("/").pop();
+        return title.startsWith(query) || name.startsWith(query) ? 3 : (" " + title).includes(" " + words[0]) ? 2 : 1; };
+      const cmds = all.filter((i) => i.command && match(i)).slice(0, 8), found = all.filter((i) => !i.command && match(i));
+      shown = words.length
+        ? [...found, ...cmds].map((item, at) => ({ item, at, s: score(item) })).sort((x, y) => y.s - x.s || x.at - y.at).map((x) => x.item)
+        : [...found.slice(0, 20), ...cmds];  // pages before commands when the scores are even
+      shown = shown.slice(0, 60);
       chosen = Math.min(chosen, Math.max(0, shown.length - 1));
       list.replaceChildren(...shown.map((item, i) => el("button", { type: "button", class: "picker-item" + (i === chosen ? " chosen" : ""), onclick: () => go(item) },
         el("span", { class: "kind" + (item.command ? " cmd" : "") }, item.command ? "command" : item.status || "page"),
@@ -299,6 +307,7 @@ pagePicker = findAnything;  // Ctrl+K (wiki.js) opens it too
 const SHORTCUTS = [["Ctrl K", "Find anything: a page or a command"], ["Ctrl S", "Save now (it also saves by itself)"],
   ["Ctrl F", "Find and replace in the file"], ["F1", "The user guide"], ["?", "This list (outside the editor)"],
   ["Alt 1 … Alt 5", "Preview, Check, Changes, Find, Help"], ["Ctrl Space", "Complete a directive, variable or link"],
+  ["Alt R", "Read: hide the editor, or show it again"], ["Alt ←", "Back to the page read before, when reading"],
   ["Escape", "Close a dialog or menu"], ["Middle-click a tab", "Close it"]];
 
 function showShortcuts() {
@@ -419,3 +428,142 @@ for (const [id, name] of [["add-examples", "tutorial"], ["new-project", null], [
   if (name) $("#" + id).replaceChildren(svgIcon(name));
 }
 setInterval(renderStatus, 30000);  // "committed 3 min ago" moves on
+
+// --- a picture or diagram of the preview, over the whole window -------------------------------------------------
+
+function zoomPicture(data) {
+  let src = null;
+  if (typeof data.svg === "string" && data.svg.startsWith("<svg")) {
+    src = URL.createObjectURL(new Blob([data.svg], { type: "image/svg+xml" }));  // a picture: nothing in it runs
+  } else if (typeof data.src === "string") {
+    try {
+      const url = new URL(data.src, location.href);
+      if (url.protocol === "data:" ? /^data:image\//.test(data.src) : url.origin === location.origin) src = url.href;
+    } catch { /* not an address */ }
+  }
+  if (!src) return;
+  closeZoom();
+  const img = el("img", { class: "zoom-img", src, alt: data.title || "", draggable: "false" });
+  let scale = 1, x = 0, y = 0, fitScale = 1;
+  const stage = el("div", { class: "zoom-stage" }, img);
+  const level = el("span", { class: "zoom-level" });
+  const apply = () => { img.style.transform = `translate(${x}px, ${y}px) scale(${scale})`; level.textContent = Math.round(scale * 100) + "%"; };
+  const fit = () => {
+    const w = img.naturalWidth || 800, h = img.naturalHeight || 600, box = stage.getBoundingClientRect();
+    fitScale = Math.min((box.width - 40) / w, (box.height - 40) / h);
+    scale = fitScale; x = (box.width - w * scale) / 2; y = (box.height - h * scale) / 2; apply();
+  };
+  const zoomAt = (factor, cx, cy) => {
+    const next = Math.min(20, Math.max(0.05, scale * factor));
+    x = cx - ((cx - x) * next) / scale; y = cy - ((cy - y) * next) / scale; scale = next; apply();
+  };
+  const centre = () => { const b = stage.getBoundingClientRect(); return [b.width / 2, b.height / 2]; };
+  const actual = () => { const [cx, cy] = centre(); zoomAt(1 / scale, cx, cy); };
+  const button = (text, title, run) => el("button", { class: "ghost", title, onclick: (e) => { e.stopPropagation(); run(); } }, text);
+  const box = el("div", { class: "zoom", id: "zoom", role: "dialog", tabindex: "-1", "aria-label": data.title || "Picture" },
+    el("div", { class: "zoom-bar" }, el("span", { class: "zoom-title" }, data.title || "Picture"), el("span", { class: "spacer" }), level,
+      button("−", "Zoom out (−)", () => zoomAt(1 / 1.25, ...centre())), button("+", "Zoom in (+)", () => zoomAt(1.25, ...centre())),
+      button("Fit", "Fit the window (0)", fit), button("100%", "Actual size (1)", actual),
+      button("Open in a tab", "Open it in a new tab", () => window.open(src, "_blank", "noopener")),
+      button("✕", "Close (Esc)", closeZoom)),
+    stage);
+  stage.addEventListener("wheel", (e) => { e.preventDefault(); const b = stage.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - b.left, e.clientY - b.top); }, { passive: false });
+  let drag = null, moved = false;
+  stage.addEventListener("pointerdown", (e) => { drag = { x: e.clientX - x, y: e.clientY - y }; moved = false; stage.setPointerCapture(e.pointerId); stage.classList.add("dragging"); });
+  stage.addEventListener("pointermove", (e) => { if (!drag) return; moved = true; x = e.clientX - drag.x; y = e.clientY - drag.y; apply(); });
+  stage.addEventListener("pointerup", (e) => { drag = null; stage.classList.remove("dragging"); if (!moved && e.target === stage) closeZoom(); });
+  stage.addEventListener("dblclick", () => (Math.abs(scale - fitScale) < 0.01 ? actual() : fit()));
+  box.zoomKeys = (e) => {
+    if (e.key === "Escape") closeZoom();
+    else if (e.key === "+" || e.key === "=") zoomAt(1.25, ...centre());
+    else if (e.key === "-") zoomAt(1 / 1.25, ...centre());
+    else if (e.key === "0") fit();
+    else if (e.key === "1") actual();
+    else return;
+    e.preventDefault(); e.stopPropagation();
+  };
+  document.addEventListener("keydown", box.zoomKeys, true);
+  box.blob = src.startsWith("blob:") ? src : null;
+  document.body.append(box);
+  box.focus();  // the click was in the preview's frame: the keys come here now
+  if (img.complete) fit(); else img.addEventListener("load", fit, { once: true });
+  addEventListener("resize", fit);
+  box.refit = fit;
+}
+
+function closeZoom() {
+  const box = $("#zoom");
+  if (!box) return;
+  document.removeEventListener("keydown", box.zoomKeys, true);
+  removeEventListener("resize", box.refit);
+  if (box.blob) setTimeout(() => URL.revokeObjectURL(box.blob), 60000);  // a tab opened from it keeps it a while
+  box.remove();
+}
+
+window.addEventListener("message", (event) => {
+  if (event.source !== $("#preview-frame").contentWindow || !event.data || typeof event.data.techwrightZoom !== "object") return;
+  zoomPicture(event.data.techwrightZoom);
+});
+
+// --- reading: the preview alone, as a viewer of the pages, whose links open the pages they name --------------------
+
+function setReading(on) {
+  store.set("reading", on);
+  $("#layout").classList.toggle("reading", on);
+  renderReading();
+  if (state.active) showActive();
+  else $("#layout").classList.toggle("reading", false);
+}
+
+function renderReading() {
+  const on = store.get("reading", false);
+  $("#reading-toggle").textContent = on ? "Edit" : "Read";
+  $("#reading-toggle").title = on ? "Show the editor again (Alt+R)" : "Hide the editor: read the pages, following their links (Alt+R)";
+  $("#reading-toggle").classList.toggle("on", on);
+  $("#reading-back").hidden = !on || !readTrail.length;
+}
+
+const readTrail = [];  // the pages read before this one, for Back
+
+/** A link in the preview of ``from``: the page it names is opened, and previewed as ``from`` was. */
+async function followLink(from, href) {
+  const address = href.split("#")[0];
+  let path = decodeURIComponent(address.split("?")[0]);
+  if (!path) return;
+  const parts = path.startsWith("/") ? [from.split("/")[0]] : from.split("/").slice(0, -1);
+  for (const part of path.replace(/^\/+/, "").split("/")) {
+    if (part === "..") { if (parts.length > 1) parts.pop(); } else if (part && part !== ".") parts.push(part);
+  }
+  path = parts.join("/");
+  if (/\.html?$/i.test(path) && !isMarkdown(path)) {  // a page built from Markdown links to its .html
+    const source = path.replace(/\.html?$/i, ".md");
+    try { await api("GET", "/api/file" + q({ path: source })); path = source; } catch { /* not one of ours */ }
+  }
+  const kind = $("#preview-kind").value;
+  if (isMarkdown(path) && kind && kind !== "c4" && !store.get("preview:" + path)) store.set("preview:" + path, kind);
+  const leaving = state.docs.get(from), opened = !state.docs.has(path);
+  readTrail.push(from);
+  await openFile(path);
+  if (state.active !== path) { readTrail.pop(); return; }  // it did not open
+  if (opened) state.docs.get(path).byLink = true;
+  // Clicking through pages leaves no trail of tabs: a page opened by a link closes again when left, if unchanged
+  if (leaving && leaving.byLink && !leaving.dirty && from !== path) await closeDoc(from, true);
+  renderReading();
+}
+
+async function readBack() {
+  const path = readTrail.pop();
+  if (!path) return renderReading();
+  const leaving = state.docs.get(state.active);
+  await openFile(path);
+  if (leaving && leaving.byLink && !leaving.dirty && leaving.path !== path) await closeDoc(leaving.path, true);
+  renderReading();
+}
+
+$("#reading-toggle").addEventListener("click", () => setReading(!store.get("reading", false)));
+$("#reading-back").addEventListener("click", () => readBack().catch(fail));
+document.addEventListener("keydown", (event) => {
+  if (event.altKey && !event.ctrlKey && (event.key === "r" || event.key === "R")) { event.preventDefault(); setReading(!store.get("reading", false)); }
+  else if (event.altKey && event.key === "ArrowLeft" && store.get("reading", false) && readTrail.length) { event.preventDefault(); readBack().catch(fail); }
+});
+renderReading();

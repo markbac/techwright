@@ -158,3 +158,33 @@ def test_save_with_message_takes_in_what_was_just_typed(root):
             wait(lambda: "Just typed." in str(client.app.state.live.rooms["demo/guide.md"].text))
             assert client.post("/api/commit", json={"path": "demo", "message": "Checkpoint"}).is_success
         assert "Just typed." in git(root / "demo", "show", "HEAD:guide.md")
+
+
+def test_a_browser_that_kept_an_earlier_rooms_document_is_refused_not_merged(root):
+    # As across a restart of the server: the browser reconnects with its copy of the old room's document. Merged,
+    # the text would be there twice; it is refused, and the browser opens the file again.
+    from techwright.hub.live import STALE
+
+    path = root / "demo" / "guide.md"
+    with server(root) as client:
+        with client.websocket_connect("/live/demo/guide.md") as socket:
+            kept = Browser(socket)
+            kept.receive(lambda: str(kept.text) == "# Guide\n")
+        assert client.app.state.live.rooms == {}  # the room ended
+        with client.websocket_connect("/live/demo/guide.md") as socket:
+            kept.socket = socket
+            socket.send_bytes(create_sync_message(kept.doc))
+            with pytest.raises(WebSocketDisconnect) as closed:
+                for _ in range(20):
+                    message = socket.receive_bytes()
+                    if message[0] == YMessageType.SYNC:
+                        reply = handle_sync_message(message[1:], kept.doc)
+                        if reply is not None:
+                            socket.send_bytes(reply)
+            assert closed.value.code == STALE
+        with client.websocket_connect("/live/demo/guide.md") as socket:
+            fresh = Browser(socket)
+            fresh.receive(lambda: str(fresh.text) == "# Guide\n")
+            fresh.type(8, "More.\n")
+            wait(lambda: path.read_text(encoding="utf-8") == "# Guide\nMore.\n")
+        assert path.read_text(encoding="utf-8").count("# Guide") == 1

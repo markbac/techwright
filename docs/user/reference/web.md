@@ -117,6 +117,10 @@ The page has five parts: the header, the explorer on the left, the editor, the p
 
 With no file open, the editor shows the project's **home page**. It has the project's spaces with their pages by status, and its recent commits and open changes. It also lists the pages whose review is overdue and the tasks due this week. Choose **Project home** on a project's menu to open it. On a first run, it offers to clone a repository, make a project, add the examples or read this guide.
 
+**Read** in the preview hides the editor, so the preview fills the window as a viewer of the pages (Alt+R). A link in the preview opens the page it names, previewed the same way. **Back** returns to the page read before (Alt+←). A page opened by a link closes again when you leave it, unless you changed it. **Edit** shows the editor again. A link to another site opens in a new tab.
+
+Click a picture or a diagram in a document's or poster's preview to see it over the whole window. Scroll to zoom, drag to move it, and double-click to switch between fitting the window and its actual size. Escape closes it.
+
 Markdown is written in a proportional font, with headings at their size. Code, front matter and tables stay monospaced. Find anything's **Prose font on or off** turns it off.
 
 Each dialog has **? Help**, which opens the guide's page on what it does. Press **?** outside the editor, or choose **Shortcuts** in the status bar, for the keyboard shortcuts. F1 opens the guide.
