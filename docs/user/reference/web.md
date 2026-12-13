@@ -117,13 +117,19 @@ The page has five parts: the header, the explorer on the left, the editor, the p
 
 With no file open, the editor shows the project's **home page**. It has the project's spaces with their pages by status, and its recent commits and open changes. It also lists the pages whose review is overdue and the tasks due this week. Choose **Project home** on a project's menu to open it. On a first run, it offers to clone a repository, make a project, add the examples or read this guide.
 
-**Read** in the preview hides the editor, so the preview fills the window as a viewer of the pages (Alt+R). A link in the preview opens the page it names, previewed the same way, at the heading it names. **Back** returns to the page read before (Alt+←), even after you reload the page. A page opened by a link closes again when you leave it, unless you changed it. **Edit** shows the editor again. A link to another site opens in a new tab.
+**Read** in the preview hides the editor, so the preview fills the window as a viewer of the pages (Alt+R). A link in the preview opens the page it names, previewed the same way, at the heading it names. **Edit** shows the editor again.
+
+- **Back** returns to the page read before (Alt+←), even after you reload the page.
+- A page opened by a link closes again when you leave it, unless you changed it.
+- A link to another site opens in a new tab.
 
 Click a picture or a diagram in a document's or poster's preview to see it over the whole window. Scroll to zoom, drag to move it, and double-click to switch between fitting the window and its actual size. Escape closes it.
 
 The editor has one bar. It holds the writing tools, the preview, **Convert** and **⋯**, which has **Lint**, **Find and replace**, **History** and **Save as I type**. A Markdown page previews as a document until you choose another preview. When the editor is narrow, the writing tools take a row of their own.
 
-The **writing tools** are heading, bold, italic, struck through, code, link, picture, lists, quote, code block, table and a line across. Each works on the words you chose, or puts in an example to type over. A second click takes bold, a list or a quote off again, and Heading steps down a level each click. Ctrl+B, Ctrl+I and Ctrl+Shift+K are bold, italic and link. From the keyboard, Tab reaches the tools as one stop and the arrow keys move along them.
+The **writing tools** are heading, bold, italic, struck through, code, link, picture, lists, quote, code block, table and a line across. Each works on the words you chose, or puts in an example to type over. A second click takes bold, a list or a quote off again, and Heading steps down a level each click.
+
+Ctrl+B, Ctrl+I and Ctrl+Shift+K are bold, italic and link. From the keyboard, Tab reaches the tools as one stop and the arrow keys move along them.
 
 **Check as I type** checks the page a moment after you stop typing, with techwright's own rules. A dot in the margin and a wavy line mark each issue, and its message shows when you point at it. The count on the toolbar goes to the next issue. Vale's checks run only with **Lint**, as they take longer.
 
