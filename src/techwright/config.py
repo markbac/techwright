@@ -674,9 +674,11 @@ def _parse_site(data: dict, root: Path, config: ProjectConfig) -> SiteConfig:
 
 
 def _parse_runtime(data: dict) -> RuntimeSettings:
-    _only(data, ("docker", "wsl_distro"), "runtime")
+    _only(data, ("docker", "wsl_distro", "image"), "runtime")
     return RuntimeSettings(
-        docker=_typed(data, "docker", str, "runtime"), wsl_distro=_typed(data, "wsl_distro", str, "runtime")
+        docker=_typed(data, "docker", str, "runtime"),
+        wsl_distro=_typed(data, "wsl_distro", str, "runtime"),
+        image=_typed(data, "image", str, "runtime"),
     )
 
 

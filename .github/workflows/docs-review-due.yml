@@ -1,0 +1,67 @@
+name: Docs review due
+
+# Reusable: called on a schedule (weekly). It keeps one open issue, labelled review-due, listing the documents
+# whose review_due date has passed or comes within the next days, and closes it when there are none.
+#   uses: markbac/techwright/.github/workflows/docs-review-due.yml@v0
+on:
+  workflow_call:
+    inputs:
+      techwright:
+        type: string
+        default: "techwright[web] @ git+https://github.com/markbac/techwright@v0"
+      working-directory:
+        type: string
+        default: "."
+      folder:
+        description: The folder whose documents are listed
+        type: string
+        default: "."
+      days:
+        description: A review due within this many days is listed too
+        type: number
+        default: 14
+      label:
+        type: string
+        default: review-due
+      python-version:
+        type: string
+        default: "3.14"
+
+permissions:
+  contents: read
+
+jobs:
+  issue:
+    name: The review-due issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      issues: write
+    defaults:
+      run:
+        working-directory: ${{ inputs.working-directory }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: ${{ inputs.python-version }}
+      - run: python -m pip install "${{ inputs.techwright }}"
+      - name: Open, update or close the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          LABEL: ${{ inputs.label }}
+        run: |
+          techwright ci review-due "${{ inputs.folder }}" --days "${{ inputs.days }}" > due.md
+          issue=$(gh issue list --label "$LABEL" --state open --json number --jq '.[0].number // empty')
+          if [ -s due.md ]; then
+            { echo "These documents are due for review, or overdue. Their owners review them and set a new review_due."; echo; cat due.md; } > body.md
+            if [ -n "$issue" ]; then
+              gh issue edit "$issue" --body-file body.md
+            else
+              gh label create "$LABEL" --color FBCA04 --description "Documents due for review" 2>/dev/null || true
+              gh issue create --title "Documents due for review" --label "$LABEL" --body-file body.md
+            fi
+          elif [ -n "$issue" ]; then
+            gh issue close "$issue" --comment "No document is due for review now."
+          fi

@@ -19,11 +19,12 @@ This guide is for the people who write and build documentation with techwright. 
 
 | Command | What it does |
 |---|---|
-| `techwright init` | Starts a project: `techwright.yml`, a first document, and optionally a C4 model, templates and a site |
+| `techwright init` | Starts a project: `techwright.yml`, a first document, and optionally a C4 model, templates and a site. `--workflows` writes the GitHub Actions callers |
 | `techwright register` | Lists the numbered documents of a folder and checks them against `doc-numbers.yml`; `--add` writes the missing numbers |
 | `techwright approve` | Approves a controlled document: suggests the next version from its changes, commits the page and tags the release |
 | `techwright releases` | Lists the approved versions of a controlled document, from its release tags |
 | `techwright release` | Freezes an approved version: builds it once from its tag, with SHA-256 checksums |
+| `techwright ci` | Short answers for the reusable docs workflows of GitHub Actions, such as the folders of a space or the documents due for review |
 | `techwright new` | Starts a legacy document, or numbers an existing Markdown file, from `doc-numbers.yml` at the repository root; with `--page`, makes a page of the space's blueprint |
 | `techwright build` | Builds every document described in `techwright.yml`, after its generators and, on request, lint, and then the site |
 | `techwright docx` | Converts Markdown files to Word |
@@ -67,6 +68,7 @@ Pandoc writes every output, and it runs in a container with every other tool, so
 1. [techwright web](16_web.md): techwright in the browser: accounts, spaces and roles, notifications, the editor and GitHub sign-in.
 1. [Blueprints](17_blueprints.md): the structure of a space: page types, templates, checks and coverage, with Diátaxis and PARA.
 1. [Document control](18_document_control.md): owners, status and review dates checked per space, the document register and review reminders.
+1. [GitHub Actions](19_actions.md): the reusable docs workflows, the tool image from the GitHub Container Registry, and webhooks through a relay.
 
 ## The examples
 

@@ -18,6 +18,7 @@ class RuntimeSettings:
 
     docker: str | None = None
     wsl_distro: str | None = None
+    image: str | None = None  # the registry to pull the images from; "none" to always build them
 
 
 def connect(settings: RuntimeSettings | None = None, *, build_image: bool = True, tools: bool = True) -> Runtime:
@@ -26,8 +27,9 @@ def connect(settings: RuntimeSettings | None = None, *, build_image: bool = True
     tool image is neither looked for nor built."""
     settings = settings or RuntimeSettings()
     runtime = Runtime(image.image_ref(), docker=settings.docker or "docker", wsl_distro=settings.wsl_distro)
+    runtime.registry = image.registry(settings.image)
     if tools:
-        image.ensure(runtime, allow_build=build_image)
+        image.ensure(runtime, allow_build=build_image, where=runtime.registry)
     return runtime
 
 

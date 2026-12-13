@@ -38,6 +38,7 @@ documents:
       - docs/guide/16_web.md
       - docs/guide/17_blueprints.md
       - docs/guide/18_document_control.md
+      - docs/guide/19_actions.md
     outputs:
       docx: {toc: true}
       html: {toc: true}

@@ -3,7 +3,7 @@
 It writes a ``techwright.yml`` with a comment on every setting, a first document, and ``.gitignore`` lines, and,
 when asked, a C4 model with a document generated from it, Word and PowerPoint templates and a site project.
 It never replaces a file: one that is there is kept and named, and a folder that already has a
-``techwright.yml`` is refused.
+``techwright.yml`` is refused, except to add the GitHub Actions callers with ``--workflows``.
 """
 
 from __future__ import annotations
@@ -60,6 +60,11 @@ def build_parser() -> argparse.ArgumentParser:
         "--blueprint",
         metavar="NAME",
         help=f"Give it the structure of a blueprint: {', '.join(shipped())}, or the path of one's folder",
+    )
+    parser.add_argument(
+        "--workflows",
+        action="store_true",
+        help="Also write the GitHub Actions callers of techwright's docs workflows; in a project already, only them",
     )
     parser.add_argument("-y", "--yes", action="store_true", help="Ask nothing: take the defaults for what is not given")
     noise = parser.add_mutually_exclusive_group()
@@ -223,9 +228,19 @@ def run_init(argv: Sequence[str] | None = None) -> int:
     if ask:
         restore_console_input()
     folder = args.folder
+    if args.workflows and any((folder / name).is_file() for name in CONFIG_NAMES):
+        from .workflows import write_workflows
+
+        for path in write_workflows(folder):
+            print(f"written   {path}")
+        return 0
     try:
         choices = choose(args, folder, ask)
         written = make_project(folder, choices)
+        if args.workflows:
+            from .workflows import write_workflows
+
+            written += write_workflows(folder)
     except (ConversionError, ConfigError) as exc:
         print(f"Error: {exc}", file=sys.stderr)
         return exit_status(exc) if isinstance(exc, ConversionError) else 1

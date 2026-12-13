@@ -4,7 +4,7 @@ techwright: Markdown technical documentation tools.
 Provides Markdown to Word (.docx) and PowerPoint (.pptx) conversion and Markdown style linting.
 """
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"  # the next release's; release.yml refuses a tag v<X.Y.Z> that differs from it
 
 from .errors import ConversionError
 from .convert import DocxConverter, SlidesConverter

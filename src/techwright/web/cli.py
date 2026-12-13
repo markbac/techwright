@@ -103,6 +103,7 @@ def run_web(argv: list[str]) -> int:
         root=root, workers=args.workers, timeout=args.timeout, default_role=args.default_role,
         github=_github_app(client_id, secret) if client_id else None, ntfy_url=args.ntfy_url, url=args.url,
         backup_dir=Path(args.backup_dir).resolve() if args.backup_dir else None, backup_hour=args.backup_hour,
+        **_webhook(env("TECHWRIGHT_WEB_GITHUB_WEBHOOK_SECRET")),
     )  # fmt: skip
     app = create_app(settings)
     logger.info("Workspace %s, on http://%s:%d/", root, args.host, args.port)
@@ -246,3 +247,9 @@ def _github_app(client_id: str, secret: str):
         except OSError as exc:
             logger.warning("The GitHub App's private key %s cannot be read: %s", key_file, exc)
     return GitHubApp(client_id, secret, app_id=app_id or "", private_key=key)
+
+
+def _webhook(secret: str | None) -> dict:
+    """With a webhook secret, GitHub's pushes come through a relay at once, so remotes are polled every ten minutes
+    rather than every minute, as a fallback."""
+    return {"webhook_secret": secret, "poll": 600.0} if secret else {}

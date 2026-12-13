@@ -343,3 +343,49 @@ def test_a_build_passes_plain_progress_and_reports_the_steps(definition, engine,
     (call,) = [c for c in engine.docker_calls() if c[0] == "build"]
     assert "--progress=plain" in call
     assert any(r.getMessage().startswith("Built ") and " in " in r.getMessage() for r in caplog.records)
+
+
+# --- the registry: pulled before building, pushed by CI ------------------------------------------------------
+
+
+def test_a_missing_image_is_pulled_from_the_registry_instead_of_built(definition, engine, monkeypatch):
+    monkeypatch.delenv(image.REGISTRY_VARIABLE, raising=False)
+    record_checksums(definition)
+    engine.configure(registry=["ghcr.io/example/techwright-tools:new"])
+    runtime = runtime_for(engine, "techwright-tools:new")
+    image.ensure(runtime, where="ghcr.io/example")
+    assert engine.builds() == []
+    assert ["tag", "ghcr.io/example/techwright-tools:new", "techwright-tools:new"] in engine.docker_calls()
+    assert image.exists(runtime)
+
+
+def test_an_image_the_registry_does_not_have_is_built(definition, engine):
+    record_checksums(definition)
+    image.ensure(runtime_for(engine, "techwright-tools:new"), where="ghcr.io/example")
+    assert len(engine.builds()) == 1
+
+
+def test_the_registry_comes_from_the_environment_then_the_setting_and_none_turns_it_off(monkeypatch):
+    monkeypatch.delenv(image.REGISTRY_VARIABLE, raising=False)
+    assert image.registry() == image.REGISTRY
+    assert image.registry("registry.example.com/team/") == "registry.example.com/team"
+    assert image.registry("none") is None
+    monkeypatch.setenv(image.REGISTRY_VARIABLE, "off")
+    assert image.registry("registry.example.com") is None
+    monkeypatch.setenv(image.REGISTRY_VARIABLE, "ghcr.io/other")
+    assert image.registry(None) == "ghcr.io/other"
+
+
+def test_push_tags_the_image_by_hash_and_by_each_extra_tag(engine):
+    runtime = runtime_for(engine, "tools:test")
+    pushed = image.push(runtime, "tools:test", "ghcr.io/example", ["v0.2.0", "v0"])
+    assert pushed == ["ghcr.io/example/tools:test", "ghcr.io/example/tools:v0.2.0", "ghcr.io/example/tools:v0"]
+    assert all(["push", "--quiet", name] in engine.docker_calls() for name in pushed)
+
+
+def test_the_runtime_setting_names_the_registry(tmp_path):
+    from techwright.config import ConfigError, parse_config
+
+    assert parse_config({"runtime": {"image": "none"}}, tmp_path).runtime.image == "none"
+    with pytest.raises(ConfigError, match="runtime"):
+        parse_config({"runtime": {"registry": "x"}}, tmp_path)

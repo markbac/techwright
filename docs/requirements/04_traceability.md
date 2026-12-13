@@ -74,7 +74,7 @@ The issues of the repository, as reviewed on 18 October 2026, and the requiremen
 | #207 | An HTML deck output from the same Markdown | FR-173 | Done: `techwright slides -f html` and `deck: true`, with a presenter view, PDF and sites |
 | #203, #204 | Phase 3 of the plan (P3): reference data and the science backlog | None yet | Open |
 | #224 to #229 | Live preview in Wave Terminal: the pane, the widget, doctor, `update.ps1` and the guide | FR-174 to FR-176 | Done |
-| #240 | techwright hub: a Git-backed wiki with live editing, document control, blueprints and releases | FR-180 to FR-251, QR-044 to QR-046 | Open: the plan. Phases 1a, 1b, 2, 3, 4, 4b and 5 are done |
+| #240 | techwright hub: a Git-backed wiki with live editing, document control, blueprints and releases | FR-180 to FR-261, QR-044 to QR-046 | Open: the plan. Phases 1a, 1b, 2, 3, 4, 4b, 5 and 6 are done |
 | #241 | Hub phase 1a: users, roles, single-user mode, notifications and CodeMirror 6 | FR-180 to FR-189, QR-044, QR-045 | Done |
 | #242 | Hub phase 1b: Git, changes, history, attachments, backups and live editing | FR-190 to FR-204, QR-046 | Done |
 | #243 | Hub phase 2: the wiki: links, index, search, backlinks, page picker, tasks, daily and inbox pages | FR-210 to FR-217 | Done |
@@ -82,6 +82,7 @@ The issues of the repository, as reviewed on 18 October 2026, and the requiremen
 | #248 | Hub phase 4b: C4 (Structurizr DSL) in the web UI: editor, preview, checks, arranging views, model diff, element links | FR-226 to FR-231 | Done |
 | #245 | Hub phase 4: arc42 and requirements blueprints, Johnny.Decimal numbering, the query fence and Diátaxis checks | FR-232 to FR-238 | Done |
 | #246 | Hub phase 5: document control: review, approval, semantic versions, frozen releases and the library | FR-239 to FR-251 | Done |
+| #247 | Hub phase 6: GitHub Actions: reusable docs workflows, the images on the GitHub Container Registry, webhooks and releases | FR-252 to FR-261 | Done |
 
 ## Closed issues
 

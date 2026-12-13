@@ -34,6 +34,7 @@ from .import_cli import run_import
 from .init import run_init
 from .new import run_new
 from .approve_cli import run_approve, run_release, run_releases
+from .ci_cli import run_ci
 from .register_cli import run_register
 from .diagram_cli import run_diagram
 from .icons_cli import run_icons
@@ -54,6 +55,7 @@ _DELEGATES = {
     "approve": ("Approve a controlled document: the next version, a commit and a release tag", run_approve),
     "releases": ("List the approved versions of a controlled document", run_releases),
     "release": ("Freeze an approved version: build it once from its tag, with checksums", run_release),
+    "ci": ("Answers for the reusable docs workflows of GitHub Actions", run_ci),
     "docx": ("Convert Markdown to Word (.docx)", run_docx),
     "slides": ("Convert Markdown to PowerPoint (.pptx)", run_slides),
     "lint": ("Check the writing, structure and links of Markdown", run_lint),
