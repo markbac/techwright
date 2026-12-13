@@ -66,6 +66,7 @@
       <button id="find" title="Find and replace in this file (Ctrl+F)">Find</button>
       <button id="history-file" title="This file's versions: what changed, and putting one back">History</button>
     </div>
+    <div class="write-bar" id="write-bar" role="toolbar" aria-label="Writing" hidden></div>
     <div class="editor-host" id="editor-host">
       <div class="welcome" id="welcome">
         <h1>techwright</h1>
@@ -157,8 +158,9 @@
 
 <nav class="phone-nav" id="phone-nav">
   <button data-view="files" class="active">Files</button>
-  <button data-view="edit">Editor</button>
-  <button data-view="side">Preview</button>
+  <button data-view="edit">Write <span class="count" id="phone-issues" hidden></span></button>
+  <button data-view="side">Read</button>
+  <button data-view="find">Find</button>
 </nav>
 
 <div class="context" id="context" hidden></div>

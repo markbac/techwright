@@ -14,6 +14,8 @@ function activeChanged() {
   renderStatus();
   refreshGit().catch(() => {});
   if (!state.active) renderWelcome();
+  renderWriteBar();
+  typed(0);
 }
 
 function renderCrumbs() {
@@ -468,10 +470,31 @@ function zoomPicture(data) {
       button("✕", "Close (Esc)", closeZoom)),
     stage);
   stage.addEventListener("wheel", (e) => { e.preventDefault(); const b = stage.getBoundingClientRect(); zoomAt(e.deltaY < 0 ? 1.15 : 1 / 1.15, e.clientX - b.left, e.clientY - b.top); }, { passive: false });
-  let drag = null, moved = false;
-  stage.addEventListener("pointerdown", (e) => { drag = { x: e.clientX - x, y: e.clientY - y }; moved = false; stage.setPointerCapture(e.pointerId); stage.classList.add("dragging"); });
-  stage.addEventListener("pointermove", (e) => { if (!drag) return; moved = true; x = e.clientX - drag.x; y = e.clientY - drag.y; apply(); });
-  stage.addEventListener("pointerup", (e) => { drag = null; stage.classList.remove("dragging"); if (!moved && e.target === stage) closeZoom(); });
+  let drag = null, moved = false, pinch = null;
+  const fingers = new Map();  // two on a touch screen: pinched to zoom
+  const spread = () => { const [a, b] = [...fingers.values()]; return Math.hypot(a.x - b.x, a.y - b.y); };
+  stage.addEventListener("pointerdown", (e) => {
+    fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    stage.setPointerCapture(e.pointerId);
+    if (fingers.size === 2) { pinch = spread(); drag = null; moved = true; return; }
+    drag = { x: e.clientX - x, y: e.clientY - y }; moved = false; stage.classList.add("dragging");
+  });
+  stage.addEventListener("pointermove", (e) => {
+    if (fingers.has(e.pointerId)) fingers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+    if (pinch && fingers.size === 2) {
+      const [a, b] = [...fingers.values()], box = stage.getBoundingClientRect(), now = spread();
+      zoomAt(now / pinch, (a.x + b.x) / 2 - box.left, (a.y + b.y) / 2 - box.top); pinch = now; return;
+    }
+    if (!drag) return; moved = true; x = e.clientX - drag.x; y = e.clientY - drag.y; apply();
+  });
+  const lift = (e) => {
+    fingers.delete(e.pointerId);
+    if (fingers.size < 2) pinch = null;
+    if (fingers.size) return;
+    drag = null; stage.classList.remove("dragging"); if (!moved && e.type === "pointerup" && e.target === stage) closeZoom();
+  };
+  stage.addEventListener("pointerup", lift);
+  stage.addEventListener("pointercancel", lift);
   stage.addEventListener("dblclick", () => (Math.abs(scale - fitScale) < 0.01 ? actual() : fit()));
   box.zoomKeys = (e) => {
     if (e.key === "Escape") closeZoom();
@@ -567,3 +590,96 @@ document.addEventListener("keydown", (event) => {
   else if (event.altKey && event.key === "ArrowLeft" && store.get("reading", false) && readTrail.length) { event.preventDefault(); readBack().catch(fail); }
 });
 renderReading();
+
+// --- the writing toolbar, and lint as you type -------------------------------------------------------------------
+
+const WRITE_ICONS = {
+  link: "M6.5 9.5l3-3M7 4.5l1-1a2.5 2.5 0 0 1 3.5 3.5l-1 1M9 11.5l-1 1A2.5 2.5 0 0 1 4.5 9l1-1",
+  image: "M2 3h12v10H2zM2 11l3.5-3.5L8 10l2-2 4 4M10.5 6.5h.01",
+  bullet: "M6 4h8M6 8h8M6 12h8M2.5 4h.01M2.5 8h.01M2.5 12h.01",
+  numbered: "M6.5 4h7.5M6.5 8h7.5M6.5 12h7.5M2 2.5h1v3M2 7h2l-2 2.5h2M2 11h2v3H2M2.5 12.5H4",
+  task: "M2 2.5h4v4H2zM2 9.5h4v4H2zM3 4.5l1 1 1.5-2M8.5 4.5H14M8.5 11.5H14",
+  quote: "M3 4.5v7M6.5 5h7.5M6.5 8h7.5M6.5 11h5",
+  codeblock: "M5.5 4.5 2 8l3.5 3.5M10.5 4.5 14 8l-3.5 3.5M9 3l-2 10",
+  table: "M2 3h12v10H2zM2 6.5h12M2 9.75h12M6 3v10M10 3v10",
+  rule: "M2 8h12",
+};
+// [kind, label or icon, title]; null separates groups
+const WRITE_TOOLS = [
+  ["heading", "H", "Heading: each click a level smaller, then plain text"], null,
+  ["bold", "B", "Bold (Ctrl+B)"], ["italic", "I", "Italic (Ctrl+I)"], ["strike", "S", "Struck through"], ["code", "‹›", "Code in a line"], null,
+  ["link", "@link", "Link (Ctrl+Shift+K): to a page, a heading or a site"], ["image", "@image", "Picture: or paste or drop one in"], null,
+  ["bullet", "@bullet", "Bulleted list"], ["numbered", "@numbered", "Numbered list"], ["task", "@task", "Task list"], ["quote", "@quote", "Quote"], null,
+  ["codeblock", "@codeblock", "Code block"], ["table", "@table", "Table"], ["rule", "@rule", "Line across"],
+];
+
+function writeIcon(name) {
+  const svg = svgIcon("file");
+  svg.querySelector("path").setAttribute("d", WRITE_ICONS[name]);
+  return svg;
+}
+
+function renderWriteBar() {
+  const bar = $("#write-bar");
+  const doc = state.docs.get(state.active);
+  bar.hidden = !(doc && doc.kind === "text" && isMarkdown(doc.path));
+  if (bar.hidden || bar.childElementCount) return renderIssueCount();
+  bar.append(el("div", { class: "write-tools" }, ...WRITE_TOOLS.map((tool) => {
+    if (!tool) return el("span", { class: "write-sep" });
+    const [kind, label, title] = tool;
+    return el("button", { type: "button", class: "write-tool w-" + kind, title, "aria-label": title,
+      onmousedown: (e) => e.preventDefault(),  // the editor keeps its selection
+      onclick: () => editor.format(kind) }, label.startsWith("@") ? writeIcon(label.slice(1)) : label);
+  })),
+  el("button", { type: "button", class: "write-issues", id: "write-issues", onclick: () => nextIssue() }),
+  el("label", { class: "check write-check", title: "Check the page as you type, with techwright's own rules; Lint runs Vale too" },
+    el("input", { type: "checkbox", id: "lint-typing", checked: store.get("lint-typing", true),
+      onchange: (e) => { store.set("lint-typing", e.target.checked); typed(0); } }), el("span", { class: "write-check-words" }, " Check as I type")));
+  renderIssueCount();
+}
+
+let typedTimer = null, typedIssues = [], typedAt = 0;
+/** Lint the shown page a moment after the last change (``wait`` ms), and show what it finds in the editor. */
+function typed(wait = 900) {
+  clearTimeout(typedTimer);
+  const doc = state.docs.get(state.active);
+  if (!doc || doc.kind !== "text" || !isMarkdown(doc.path) || !store.get("lint-typing", true)) {
+    typedIssues = [];
+    if (editor) editor.setIssues([]);
+    return renderIssueCount();
+  }
+  typedTimer = setTimeout(async () => {
+    const path = doc.path, text = editor.getValue();
+    if (state.active !== path) return;
+    try {
+      const found = await api("POST", "/api/lint/text", { path, text });
+      if (state.active !== path || editor.getValue() !== text) return;  // typed on since: the next run shows it
+      typedIssues = found.issues || [];
+      editor.setIssues(typedIssues);
+      typedAt = 0;
+      renderIssueCount();
+    } catch { /* the server is away: the last issues stay */ }
+  }, wait);
+}
+
+function renderIssueCount() {
+  const button = $("#write-issues");
+  if (!button) return;
+  const on = store.get("lint-typing", true);
+  const count = (severity) => typedIssues.filter((i) => i.severity === severity).length;
+  const serious = count("error") + count("warning"), notes = count("info");
+  button.hidden = !on;
+  button.className = "write-issues" + (serious ? " has" : notes ? " notes" : " clean");
+  button.textContent = !typedIssues.length ? "✓ No issues" : `${serious ? serious + " to fix" : ""}${serious && notes ? ", " : ""}${notes ? notes + (notes === 1 ? " note" : " notes") : ""}`;
+  button.title = typedIssues.length ? "Go to the next issue" : "techwright's own rules find nothing here";
+  const phone = $("#phone-issues");  // the phone's Write button shows how many there are to fix
+  phone.hidden = !on || !serious; phone.textContent = serious;
+}
+
+function nextIssue() {
+  if (!typedIssues.length) return;
+  const issue = typedIssues[typedAt % typedIssues.length];
+  typedAt += 1;
+  editor.jumpTo(issue.line);
+  toast(`${issue.message}${issue.suggestion ? " → " + issue.suggestion : ""}`);
+}

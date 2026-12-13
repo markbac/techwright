@@ -219,6 +219,8 @@ const ICONS = {
   howto: "M3 2.5h10v11H3zM5.5 5.5h5M5.5 8h5M5.5 10.5h3",
   reference: "M3 1.5h8.5l1.5 1.5v11.5H3zM5.5 5h5M5.5 7.5h5M5.5 10h5",
   explanation: "M8 1.5a4.5 4.5 0 0 0-2.5 8.2V11.5h5V9.7A4.5 4.5 0 0 0 8 1.5zM6 14h4",
+  read: "M8 4c-1.5-1.2-3.5-1.5-6-1.5v10c2.5 0 4.5.3 6 1.5 1.5-1.2 3.5-1.5 6-1.5v-10c-2.5 0-4.5.3-6 1.5zM8 4v10",
+  search: "M7 2.5a4.5 4.5 0 1 0 0 9 4.5 4.5 0 0 0 0-9zM10.3 10.3 14 14",
 };
 function svgIcon(name) {
   const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
@@ -594,6 +596,7 @@ const host = $("#editor-host");
 
 function makeEditor() {
   editor = TechwrightEditor.create(host, { onChange: edited, onSave: () => saveActive(),
+    onEdit: () => { if (typeof typed === "function") typed(); },  // ui.js: lint as you type
     onWikiLink: (link) => followWikiLink(link).catch(fail),
     onFiles: (files, at) => attachFiles(files, at).catch(fail) });
   editor.getWrapperElement().hidden = true;
@@ -631,7 +634,8 @@ async function openFile(path, line = null, heading = null) {
   store.set("active", path);
   renderTabs();
   showActive();
-  showView("edit");
+  // On a phone: a page opens to read when reading, else to write
+  showView(store.get("reading", false) && $("#layout").classList.contains("reading") ? "side" : "edit");
   if (line && doc.kind === "text") jumpTo(line);
   else if (heading && doc.kind === "text") {
     const at = doc.editorDoc.getValue().split("\n").findIndex((l) => /^#{1,6}\s/.test(l) && l.replace(/^#+\s*/, "").trim().toLowerCase() === heading.toLowerCase());
@@ -1088,11 +1092,16 @@ $("#jobs-badge").addEventListener("click", () => { showSide("jobs"); showView("s
 
 // On a phone one pane shows at a time, chosen in the bar at the bottom
 function showView(name) {
+  if (name === "find") return findAnything();  // ui.js: a page or a command, over whichever pane shows
   $("#layout").dataset.view = name;
   document.querySelectorAll("#phone-nav button").forEach((b) => b.classList.toggle("active", b.dataset.view === name));
   if (name === "edit") editor.refresh();
 }
-document.querySelectorAll("#phone-nav button").forEach((b) => b.addEventListener("click", () => showView(b.dataset.view)));
+const PHONE_ICONS = { files: "folder", edit: "page", side: "read", find: "search" };
+document.querySelectorAll("#phone-nav button").forEach((b) => {
+  b.prepend(svgIcon(PHONE_ICONS[b.dataset.view]));
+  b.addEventListener("click", () => showView(b.dataset.view));
+});
 $("#find").addEventListener("click", () => editor.find());
 
 function splitters() {

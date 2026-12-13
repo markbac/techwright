@@ -494,3 +494,68 @@ button.card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 }
 .reading-toggle.on { background: var(--accent); color: #fff; }
 .reading-toggle.on:hover { background: var(--accent-strong); color: #fff; }
+
+/* The writing toolbar */
+.write-bar { display: flex; align-items: center; gap: 6px; padding: 3px 8px; border-bottom: 1px solid var(--line); background: var(--panel); }
+.write-tools { display: flex; align-items: center; gap: 2px; flex: 1; min-width: 0; overflow-x: auto; scrollbar-width: none; }
+@container (max-width: 560px) { .write-check-words { display: none; } }
+.editor-pane { container-type: inline-size; }
+.write-bar[hidden] { display: none; }
+.write-tool { min-width: 28px; height: 26px; padding: 0 6px; border: 1px solid transparent; background: none; border-radius: 6px; color: var(--text);
+  font: 600 13px/1 var(--sans, inherit); display: inline-flex; align-items: center; justify-content: center; flex: none; }
+.write-tool:hover { background: var(--hover, rgba(79, 70, 229, .08)); border-color: var(--line); }
+.write-tool .svg-ico { width: 15px; height: 15px; }
+.w-italic { font-style: italic; font-family: Georgia, serif; }
+.w-strike { text-decoration: line-through; }
+.w-code { font-family: var(--mono); }
+.write-sep { width: 1px; height: 18px; background: var(--line); margin: 0 4px; flex: none; }
+.write-issues { flex: none; height: 24px; padding: 0 9px; border-radius: 12px; border: 1px solid var(--line); background: none; font-size: 12px; white-space: nowrap; }
+.write-issues.has { color: #b45309; border-color: #f59e0b; background: rgba(245, 158, 11, .1); }
+.write-issues.notes { color: var(--accent); }
+.write-issues.clean { color: #15803d; }
+.write-check { font-size: 12px; white-space: nowrap; margin-left: 6px; flex: none; }
+
+/* Issues in the editor, from lint as you type */
+.cm-issue-gutter { width: 10px; }
+.cm-issue-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-top: .55em; cursor: help; }
+.cm-issue-dot.cm-issue-error { background: #dc2626; }
+.cm-issue-dot.cm-issue-warning { background: #f59e0b; }
+.cm-issue-dot.cm-issue-info { background: #6366f1; }
+.cm-issue { text-decoration-line: underline; text-decoration-style: wavy; text-decoration-skip-ink: none; text-underline-offset: 3px; }
+.cm-issue.cm-issue-error { text-decoration-color: #dc2626; }
+.cm-issue.cm-issue-warning { text-decoration-color: #f59e0b; }
+.cm-issue.cm-issue-info { text-decoration-color: rgba(99, 102, 241, .55); text-decoration-style: dotted; }
+
+/* A phone: a compact header, four places at the bottom, room for a finger */
+@media (max-width: 700px) {
+  .top .brand { font-size: 0; gap: 0; }  /* the logo alone */
+  .crumbs { display: flex; margin-left: 6px; font-size: 13px; }
+  .crumbs > :not(:last-child) { display: none; }  /* only where you are */
+  .find-anything { min-width: 0; padding: 6px 8px; }
+  .find-anything kbd, .find-anything { font-size: 0; }
+  .find-anything .ico-search { font-size: 14px; }
+  .top a.ghost[href="/library"], #jobs-badge, #theme-toggle { display: none; }
+  #user-button { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .status-bar { display: none; }  /* Sync is in Find anything, the saved state in the editor bar */
+  .phone-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 8px; font-size: 11.5px; position: relative; }
+  .phone-nav .svg-ico { width: 21px; height: 21px; }
+  .phone-nav .count { position: absolute; top: 4px; left: calc(50% + 8px); font-size: 10px; }
+  .editor-bar { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  .editor-bar .path { display: none; }  /* the header shows it */
+  .editor-bar > * { flex: none; white-space: nowrap; }
+  .top > .spacer { display: none; }
+  .crumbs { flex: 1; }
+  .editor-bar .check { display: none; }
+  .tabs { display: none; }  /* the header says which page; Find anything goes to another */
+  .write-tool { min-width: 38px; height: 36px; font-size: 15px; }
+  .write-tool .svg-ico { width: 18px; height: 18px; }
+  .write-check { display: none; }
+  .side-groups { overflow-x: auto; scrollbar-width: none; }
+  .side-groups button { padding: 9px 12px; flex: none; }
+  .modal-back { place-items: end stretch; }
+  .modal, .modal.wide { width: 100%; max-height: 92vh; overflow: auto; border-radius: 14px 14px 0 0; padding-bottom: calc(18px + env(safe-area-inset-bottom)); }
+  .modal input, .modal select, .modal textarea, .picker-input { font-size: 16px; }  /* below 16px a phone zooms in */
+  .modal-buttons button { padding: 10px 16px; }
+  .zoom-bar { flex-wrap: wrap; }
+  .zoom-bar .zoom-title { flex-basis: 100%; }
+}

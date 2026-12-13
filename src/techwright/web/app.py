@@ -37,7 +37,7 @@ from ..hub.spaces import Spaces
 from ..hub.store import Store
 from . import samples
 from .jobs import Job, JobManager, techwright_command
-from . import c4, control, guide, library, versions, wikis
+from . import c4, control, guide, library, linting, versions, wikis
 from .people import People, git_identity, hub_file, install
 from .preview import KINDS as PREVIEW_KINDS
 from .preview import PreviewManager
@@ -281,6 +281,7 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
     library.install(app, people, workspace)
     wikis.install(app, people, workspace, wiki_index, edited)
     guide.install(app)
+    linting.install(app, people, workspace)
     arranger = c4.install(app, people, workspace, wiki_index, layout_saved, settings.arranger)
     app.state.arranger = arranger
     need = people.need

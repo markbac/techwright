@@ -121,6 +121,12 @@ With no file open, the editor shows the project's **home page**. It has the proj
 
 Click a picture or a diagram in a document's or poster's preview to see it over the whole window. Scroll to zoom, drag to move it, and double-click to switch between fitting the window and its actual size. Escape closes it.
 
+Above a Markdown page is the **writing toolbar**: heading, bold, italic, struck through, code, link, picture, lists, quote, code block, table and a line across. Each works on the words you chose, or puts in an example to type over. A second click takes bold, a list or a quote off again, and Heading steps down a level each click. Ctrl+B, Ctrl+I and Ctrl+Shift+K are bold, italic and link.
+
+**Check as I type** checks the page a moment after you stop typing, with techwright's own rules. A dot in the margin and a wavy line mark each issue, and its message shows when you point at it. The count on the toolbar goes to the next issue. Vale's checks run only with **Lint**, as they take longer.
+
+On a phone, the bar at the bottom has **Files**, **Write**, **Read** and **Find**. Write shows how many issues the page has, and Find opens Find anything.
+
 Markdown is written in a proportional font, with headings at their size. Code, front matter and tables stay monospaced. Find anything's **Prose font on or off** turns it off.
 
 Each dialog has **? Help**, which opens the guide's page on what it does. Press **?** outside the editor, or choose **Shortcuts** in the status bar, for the keyboard shortcuts. F1 opens the guide.
