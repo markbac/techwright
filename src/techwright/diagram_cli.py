@@ -297,7 +297,7 @@ def help_for(name: str) -> str:
         example = f"{fence}\n{found.example}\n```" if found.example is not None else "(its example needs picture files)"
         return f"{name}: {found.syntax}\n\nExample:\n\n{example}"
     if name == "plot":
-        return f'plot: a chart preset, drawn with Vega-Lite. --options "type=..." with one of: {", ".join(TYPES)}.\nSee docs/guide/12_posters.md, Plots.'
+        return f'plot: a chart preset, drawn with Vega-Lite. --options "type=..." with one of: {", ".join(TYPES)}.\nSee docs/user/reference/posters.md, Plots.'
     if name in BY_FENCE:
-        return f"{name}: drawn by the {BY_FENCE[name].name} tool in the container, from its own syntax. See docs/guide/03_writing.md, Diagrams."
+        return f"{name}: drawn by the {BY_FENCE[name].name} tool in the container, from its own syntax. See docs/user/reference/writing.md, Diagrams."
     raise DiagramCliError(f"'{name}' is not a type techwright draws. techwright diagram --list shows them")

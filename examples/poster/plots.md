@@ -8,7 +8,7 @@ width: 1800
 columns: 4
 footer:
   left: Plot presets
-  right: docs/guide/12_posters.md, Plots
+  right: docs/user/reference/posters.md, Plots
 ---
 
 ## Introduction {.abstract}

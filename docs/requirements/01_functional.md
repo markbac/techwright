@@ -1,5 +1,8 @@
 ---
 title: Functional requirements
+owner: markbac
+review_due: 2027-06-30
+status: Draft
 ---
 
 # Functional requirements
@@ -234,4 +237,10 @@ title: Functional requirements
 | FR-259 | `techwright init --workflows` shall write the callers, pinned to techwright's major tag, and a Dependabot file for GitHub Actions. In a source repository it shall write one check caller for each space, filtered to that space's folder. It shall keep any file that is there. | Must | Met |
 | FR-260 | `techwright web` shall take GitHub's push webhook at `/hooks/github` and pull the pushed branch's worktrees at once. It shall refuse a delivery whose signature does not match `TECHWRIGHT_WEB_GITHUB_WEBHOOK_SECRET`. With a secret, it shall poll every ten minutes as a fallback. | Should | Met |
 | FR-261 | A tag `vMAJOR.MINOR.PATCH` shall release techwright only when it matches `techwright.__version__`. The release shall move the major tag, such as `v0`, to it. | Must | Met |
+| FR-262 | techwright's own user guide shall be a space with the Diátaxis blueprint and light control: each page a tutorial, how-to guide, reference page or explanation. Each page shall have a topic and sit in its kind's folder. Its coverage page shall show each topic's kinds of page. | Must | Met |
+| FR-263 | techwright's own architecture shall be a space with the arc42 blueprint under controlled document control. It shall have the twelve chapters, one decision record for each decision, a glossary, and the generated C4 pages, from a model in `model/workspace.dsl`. Its index page shall be document PD-AD-001, built into one document from the chapters. | Must | Met |
+| FR-264 | techwright's requirements shall be a space with the requirements blueprint and light control, with its traceability page generated. Every numbered document of the repository shall be in `doc-numbers.yml`. | Must | Met |
+| FR-265 | In a space under document control, a blueprint's own list of `status` values shall not apply, so a page is checked against document control's statuses only. | Must | Met |
+| FR-266 | A file brought in by `[[INCLUDE:]]` shall leave its own front matter out of the including document, keeping the line numbers of what follows. | Must | Met |
+| FR-267 | A page of `techwright web`, such as `/library`, shall send a person who is signed out to the sign-in page. The API shall answer such a request with status 401. | Must | Met |
 

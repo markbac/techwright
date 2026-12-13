@@ -2,7 +2,10 @@
 #   techwright lint docs --strict     check the writing
 #   techwright build                  Word, HTML and PDF of each document in build/docs
 #   techwright site build             the web site, in site/build
-#   techwright c4 up docs/architecture/workspace.dsl    arrange the C4 views
+#   techwright c4 up docs/architecture/model/workspace.dsl    arrange the C4 views
+#
+# The docs are three spaces of this source repository: the user guide (Diátaxis), the architecture (arc42, a
+# controlled document) and the requirements. The gallery and the bundle audit are outside them.
 
 project:
   name: techwright
@@ -17,28 +20,44 @@ outputs:
 
 documents:
   user-guide:
-    # Title, version and status come from the front matter of the first file.
+    # Title, version and status come from the front matter of the first file. The pages are sorted by Diátaxis.
     sources:
-      - docs/guide/00_introduction.md
-      - docs/guide/01_install.md
-      - docs/guide/02_projects.md
-      - docs/guide/03_writing.md
-      - docs/guide/04_outputs.md
-      - docs/guide/05_import.md
-      - docs/guide/06_c4.md
-      - docs/guide/07_lint.md
-      - docs/guide/08_sites.md
-      - docs/guide/09_reference.md
-      - docs/guide/10_legacy.md
-      - docs/guide/11_pipeline.md
-      - docs/guide/12_posters.md
-      - docs/guide/13_writing_posters.md
-      - docs/guide/14_writing_documents.md
-      - docs/guide/15_writing_slides.md
-      - docs/guide/16_web.md
-      - docs/guide/17_blueprints.md
-      - docs/guide/18_document_control.md
-      - docs/guide/19_actions.md
+      - docs/user/index.md
+      - docs/user/tutorials/first-document.md
+      - docs/user/tutorials/writing-a-document.md
+      - docs/user/tutorials/writing-slides.md
+      - docs/user/tutorials/writing-a-poster.md
+      - docs/user/tutorials/first-space.md
+      - docs/user/tutorials/docs-as-code.md
+      - docs/user/tutorials/controlled-document.md
+      - docs/user/how-to/install.md
+      - docs/user/how-to/import.md
+      - docs/user/how-to/c4.md
+      - docs/user/how-to/sites.md
+      - docs/user/how-to/sign-in-and-roles.md
+      - docs/user/how-to/start-a-change.md
+      - docs/user/how-to/review.md
+      - docs/user/how-to/approve-and-release.md
+      - docs/user/how-to/write-a-blueprint.md
+      - docs/user/how-to/github-workflows.md
+      - docs/user/how-to/back-up.md
+      - docs/user/reference/projects.md
+      - docs/user/reference/writing.md
+      - docs/user/reference/front-matter.md
+      - docs/user/reference/outputs.md
+      - docs/user/reference/lint.md
+      - docs/user/reference/pipeline.md
+      - docs/user/reference/posters.md
+      - docs/user/reference/web.md
+      - docs/user/reference/blueprints.md
+      - docs/user/reference/document-control.md
+      - docs/user/reference/workflows.md
+      - docs/user/reference/legacy.md
+      - docs/user/reference/api.md
+      - docs/user/explanation/spaces.md
+      - docs/user/explanation/live-editing.md
+      - docs/user/explanation/versions-and-releases.md
+      - docs/user/explanation/builds.md
     outputs:
       docx: {toc: true}
       html: {toc: true}
@@ -56,15 +75,10 @@ documents:
       html: {toc: true}
 
   architecture:
+    # The arc42 chapters, through the controlled page that includes them all. Chapters 3, 5, 6, 7, 9 and 12
+    # include pages that generators write from model/workspace.dsl, decisions/ and glossary.yml.
     sources:
-      - docs/architecture/00_introduction.md
-      - structurizr: docs/architecture/workspace.dsl   # context, containers, components, build, deployment, catalogue
-        heading_offset: 1
-        diagrams: {engine: browser, format: png}
-      - docs/architecture/02_pipeline.md
-      - docs/architecture/03_runtime.md
-      - docs/architecture/04_sites_and_imports.md
-      - docs/architecture/05_decisions.md
+      - docs/architecture/index.md
     outputs:
       docx: {toc: true}
       html: {toc: true}
@@ -96,6 +110,36 @@ documents:
 
 reports:
   path: build/docs/report.json
+
+spaces:
+  user:
+    path: docs/user
+    blueprint: diataxis
+    control: light
+  architecture:
+    path: docs/architecture
+    blueprint: arc42
+    control: controlled
+    release_formats: [docx, pdf, html]
+  requirements:
+    path: docs/requirements
+    blueprint: requirements   # its traceability.md: every FR-, QR- and CR- ID, where it is named and which tests name it
+    control: light
+
+# Pages the arc42 blueprint does not write: the dynamic views for chapter 6 and the element catalogue, which
+# [[c4:…]] links point at, for chapter 5.
+content:
+  generators:
+    - type: c4
+      output: docs/architecture/generated/dynamic.md
+      source: docs/architecture/model/workspace.dsl
+      levels: [dynamic]
+      heading_offset: 1
+    - type: c4
+      output: docs/architecture/generated/catalogue.md
+      source: docs/architecture/model/workspace.dsl
+      levels: [catalogue]
+      heading_offset: 1
 
 # The web site of the main documents: techwright site build, then open site/build/index.html.
 site:

@@ -112,6 +112,22 @@ class TestIncludes:
         out = run(tmp_path, "a\n[[INCLUDE: part.md]]\nb\n", {"v": "1"}, files={"part.md": "part {{v}}\n"})
         assert out == "a\npart 1\nb\n"
 
+    def test_an_included_file_s_front_matter_is_left_out(self, tmp_path):
+        # The chapters of an arc42 space each have their own front matter; pandoc must not read it as the book's.
+        out = run(
+            tmp_path, "---\ntitle: Book\n---\n[[INCLUDE: ch.md]]\n", files={"ch.md": "---\ntitle: Ch\n---\n# Ch\n"}
+        )
+        assert out == "---\ntitle: Book\n---\n\n\n\n# Ch\n"
+
+    def test_a_line_number_in_an_included_file_counts_its_front_matter(self, tmp_path):
+        files = {"ch.md": "---\ntitle: Ch\n---\n[[ENDIF]]\n"}
+        with pytest.raises(DirectiveError, match=r"ch.md:4: "):
+            run(tmp_path, "[[INCLUDE: ch.md]]\n", files=files)
+
+    @pytest.mark.parametrize("text", ["---\n\ntext\n", "---\ntext\n---\nmore\n"])
+    def test_rules_that_are_not_front_matter_are_kept(self, tmp_path, text):
+        assert run(tmp_path, "[[INCLUDE: p.md]]\n", files={"p.md": text}) == text
+
     def test_paths_start_at_the_including_file(self, tmp_path):
         files = {"sub/one.md": "[[INCLUDE: two.md]]\n", "sub/two.md": "deep\n"}
         assert run(tmp_path, "[[INCLUDE: sub/one.md]]\n", files=files) == "deep\n"

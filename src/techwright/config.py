@@ -328,7 +328,10 @@ def _apply_blueprints(config: ProjectConfig, own: str | None) -> None:
         except BlueprintError as exc:
             raise ConfigError(f"{where}: {exc}") from None
         config.blueprints[folder] = blueprint
-        config.lint.structure = [*config.lint.structure, *blueprint.rules_for(folder)]
+        from .control import level_of
+
+        controlled = level_of(folder / "page.md", config.lint.control) in ("light", "controlled")
+        config.lint.structure = [*config.lint.structure, *blueprint.rules_for(folder, controlled=controlled)]
         if blueprint.coverage:
             options = {k: v for k, v in blueprint.coverage.items() if k != "output"}
             output = (folder / blueprint.coverage["output"]).resolve()
@@ -502,8 +505,8 @@ def parse_config(data: Any, root: Path) -> ProjectConfig:
     config.runtime = _parse_runtime(_mapping(top.get("runtime", {}), "runtime"))
     for name, raw in _mapping(top.get("spaces") or {}, "spaces").items():
         config.spaces[str(name)] = _parse_space(str(name), raw, root)
-    _apply_blueprints(config, _typed(top, "blueprint", str, "the top level"))
     _apply_control(config, _control(top, "the top level"))
+    _apply_blueprints(config, _typed(top, "blueprint", str, "the top level"))
     config.release_formats = _release_formats(top, "the top level")
     reports = _mapping(top.get("reports", {}), "reports")
     _only(reports, ("path",), "reports")

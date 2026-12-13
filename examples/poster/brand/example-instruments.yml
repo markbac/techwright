@@ -1,6 +1,6 @@
 # The poster theme of Example Instruments, a made-up company. Copy it for your own brand.
 # Start from a built-in theme (default, dark or print) and change only what differs.
-# The Posters chapter of the user guide (docs/guide/12_posters.md) lists every colour and what it paints.
+# The Posters chapter of the user guide (docs/user/reference/posters.md) lists every colour and what it paints.
 extends: default
 
 colours:

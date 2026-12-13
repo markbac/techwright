@@ -117,7 +117,7 @@ def build_parser() -> argparse.ArgumentParser:
         prog="techwright",
         description="Markdown technical documentation tools",
         epilog="`techwright COMMAND --help` describes a command and its options. "
-        "The user guide is docs/guide/ in https://github.com/markbac/techwright",
+        "The user guide is docs/user/ in https://github.com/markbac/techwright",
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
     commands = parser.add_subparsers(dest="command", metavar="command", required=True)

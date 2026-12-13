@@ -262,7 +262,7 @@ def run_init(argv: Sequence[str] | None = None) -> int:
 CONFIG = """\
 # techwright project: `techwright build` builds every document below, `techwright lint docs` checks the writing.
 # Every key is checked when the file loads, so a typo is an error that names its place. Paths are
-# relative to this file. The user guide of techwright lists every setting (docs/guide/02_projects.md).
+# relative to this file. The user guide of techwright lists every setting (docs/user/reference/projects.md).
 
 project:
   name: {name}

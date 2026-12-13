@@ -7,13 +7,15 @@ status: Draft
 document_number: PD-RS-001
 description: The functional and quality requirements of techwright, its constraints, and where each requirement is met and tested.
 keywords: [techwright, requirements]
+owner: markbac
+review_due: 2027-06-30
 ---
 
 # Introduction
 
 ## Purpose
 
-This document states what techwright must do and how well it must do it. It is the reference for deciding whether a change belongs in techwright, whether a feature is finished, and what the tests must show. The [architecture](../architecture/00_introduction.md) describes how the requirements are met, and the [user guide](../guide/00_introduction.md) describes how to use the result.
+This document states what techwright must do and how well it must do it. It is the reference for deciding whether a change belongs in techwright, whether a feature is finished, and what the tests must show. The [architecture](../architecture/index.md) describes how the requirements are met, and the [user guide](../user/index.md) describes how to use the result.
 
 ## Scope
 

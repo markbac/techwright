@@ -1,5 +1,8 @@
 ---
 title: Quality requirements
+owner: markbac
+review_due: 2027-06-30
+status: Draft
 ---
 
 # Quality requirements

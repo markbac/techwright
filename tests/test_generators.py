@@ -29,6 +29,25 @@ def generated(tmp_path, generators: str, name: str = "out.md") -> str:
     return (tmp_path / name).read_text(encoding="utf-8")
 
 
+def test_a_build_runs_the_generators_whose_pages_its_sources_include(tmp_path):
+    # arc42: the book includes its chapters, and a chapter includes a page a generator writes.
+    from techwright.generators import for_documents
+
+    (tmp_path / "ch").mkdir()
+    (tmp_path / "book.md").write_text("# Book\n\n[[INCLUDE: ch/one.md]]\n", encoding="utf-8")
+    (tmp_path / "ch" / "one.md").write_text("## One\n\n[[INCLUDE: ../gen/terms.md]]\n", encoding="utf-8")
+    (tmp_path / "other.md").write_text("```\n[[INCLUDE: gen/shown.md]]\n```\n", encoding="utf-8")
+    config = project(
+        tmp_path,
+        "- {type: glossary, output: gen/terms.md}\n- {type: glossary, output: gen/shown.md}\n"
+        "- {type: glossary, output: gen/unused.md}\n",
+        documents="documents:\n  book: {sources: [book.md]}\n  other: {sources: [other.md]}\n  guide: {sources: [intro.md]}\n",
+    )
+    names = {spec.output.name: spec.name for spec in config.generators}
+    assert for_documents(config, ["book"]) == [names["terms.md"]]
+    assert for_documents(config, ["other"]) == []  # an include shown in a code block is not followed
+
+
 class TestConfiguration:
     def test_options_are_checked_by_type(self, tmp_path):
         with pytest.raises(ConfigError, match=r"content.generators\[0\] \(openapi\) needs source"):

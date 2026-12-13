@@ -24,7 +24,7 @@ POSTER_EXAMPLES = """examples:
   techwright poster sn100 --watch           build again on every save, and reload it in the browser
 
 Settings come from poster: in techwright.yml, then the front matter, then the poster's entry under posters:,
-then the command line. The conventions are in docs/guide/12_posters.md."""
+then the command line. The conventions are in docs/user/reference/posters.md."""
 
 
 def run_poster(argv: list[str]) -> int:

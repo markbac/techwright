@@ -8,7 +8,7 @@ width: 1800
 columns: 4
 footer:
   left: Specialist fences
-  right: docs/guide/03_writing.md, Circuits, chess and science
+  right: docs/user/reference/writing.md, Circuits, chess and science
 ---
 
 ## Introduction {.abstract}

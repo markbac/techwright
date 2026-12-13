@@ -34,6 +34,7 @@ COOKIE = "techwright_session"
 STATE_COOKIE = "techwright_github_state"
 # Reachable before signing in. /c4/ is Structurizr Local, let through by its session's token (see arrange.py).
 OPEN_PATHS = ("/healthz", "/login", "/auth/", "/static/", "/c4/", "/hooks/")  # /hooks/: checked by signature
+PAGES = ("/", "/capture", "/library")
 LOGIN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$"
 
 
@@ -193,7 +194,7 @@ def install(app: FastAPI, people: People) -> None:
         if not path.startswith(OPEN_PATHS):
             user = people.user(request)
             if user is None:
-                if path in ("/", "/capture"):
+                if path in PAGES:  # A page sends the browser to sign in; the API answers 401
                     return RedirectResponse("/login", 303)
                 return JSONResponse({"error": "Sign in first"}, 401)
             request.state.user = user

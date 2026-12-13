@@ -29,6 +29,8 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
 
+import yaml
+
 from . import listtable
 from .errors import ConversionError
 
@@ -86,6 +88,27 @@ class Fence:
         if closing and not line.strip().strip(self.marker[0]):
             self.marker = None
         return True
+
+
+def included(files) -> set[Path]:
+    """``files`` and every file their ``[[INCLUDE:]]`` lines bring in, at any depth, resolved. A file that is not
+    there yet (one a generator writes) is in the set, though what it would include is not."""
+    seen: set[Path] = set()
+    todo = [Path(f).resolve() for f in files]
+    while todo:
+        file = todo.pop()
+        if file in seen:
+            continue
+        seen.add(file)
+        try:
+            text = file.read_text(encoding="utf-8-sig")
+        except OSError:
+            continue
+        fence = Fence()
+        for line in text.splitlines():
+            if not fence.inside(line) and (match := _INCLUDE.match(line)):
+                todo.append((file.parent / match["path"]).resolve())
+    return seen
 
 
 def _truth(value: Any) -> bool:
@@ -213,7 +236,7 @@ def _expand(
             if target in (file.resolve(), *parents):
                 raise fail(number, f"{target.name} includes itself, directly or through other files")
             logger.debug(f"Including {target} from {file}:{number}")
-            fragment = target.read_text(encoding="utf-8-sig")
+            fragment = _without_front_matter(target.read_text(encoding="utf-8-sig"))
             out += _expand(fragment, target, variables, conditions, (*parents, file.resolve()), depth + 1, shared)
             continue
         out.append(_substituted(line, variables, file, number))
@@ -227,6 +250,24 @@ def _expand(
     if rich.count:
         logger.info(f"{file}: {rich.count} [[LISTTABLE]] table(s) converted")
     return out
+
+
+def _without_front_matter(text: str) -> str:
+    """An included file's front matter is its own: left in, pandoc would read it as the including document's
+    metadata, and the last include's title would win. Blank lines take its place, so line numbers stay right."""
+    lines = text.split("\n")
+    if not lines or lines[0].rstrip() != "---":
+        return text
+    for end in range(1, len(lines)):
+        if lines[end].rstrip() in ("---", "..."):
+            try:
+                meta = yaml.safe_load("\n".join(lines[1:end]))
+            except yaml.YAMLError:
+                return text
+            if not isinstance(meta, dict):  # Two horizontal rules, not front matter
+                return text
+            return "\n" * (end + 1) + "\n".join(lines[end + 1 :])
+    return text
 
 
 def check(text: str, file: Path, generated: frozenset[Path] = frozenset()) -> list[Problem]:

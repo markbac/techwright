@@ -79,12 +79,11 @@ def load_callable(target: str) -> Generator:
 
 
 def for_documents(project: ProjectConfig, documents: list[str]) -> list[str]:
-    """The generators whose output is a source of one of ``documents``, so a build of those runs only them.
+    """The generators whose output is a source of one of ``documents``, or is included by one at any depth, so a
+    build of those runs only them."""
+    from techwright.directives import included
 
-    A generated file pulled in only by an ``[[INCLUDE:]]`` is not seen: building every document, or
-    ``techwright generate``, runs it.
-    """
-    sources = {s.file.resolve() for name in documents for s in project.documents[name].sources}
+    sources = included(s.file for name in documents for s in project.documents[name].sources)
     return [spec.name for spec in project.generators if spec.output.resolve() in sources]
 
 

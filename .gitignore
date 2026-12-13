@@ -9,3 +9,7 @@ build/
 .venv/
 node_modules/
 deploy/web/.env
+# Pages the generators write before a build (techwright generate)
+docs/architecture/generated/
+docs/*/coverage.md
+docs/requirements/traceability.md

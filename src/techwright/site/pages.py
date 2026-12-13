@@ -141,6 +141,8 @@ def _pages_of(config: ProjectConfig, name: str, runtime, variables: dict, condit
     pages: list[Page] = []
     for order, ((file, text), name_) in enumerate(zip(joined.parts, slugs, strict=True), start=1):
         title = first_heading(text) or (metadata.title if order == 1 else file.stem)
+        if order == 1 and metadata.title and not _own_heading(file):
+            title = metadata.title  # a book page that only includes its chapters is named by its own title
         rendered = render_parts([(file, text)], "html", runtime, mermaid=config.mermaid, theme=blocks_theme(config))
         pages.append(
             Page(name, file, name_, title, order, rendered.markdown, rendered.pictures, version=metadata.version)
@@ -218,6 +220,14 @@ def grouped(names: list[str], sections: dict[str, NavSection], groups: dict[str,
             placed.add(title)
             result.append(NavSection(title, "", [sections[member] for member in groups[title] if member in sections]))
     return result
+
+
+def _own_heading(file: Path) -> bool:
+    """Whether ``file`` has a heading of its own, not one an ``[[INCLUDE:]]`` brings in."""
+    try:
+        return first_heading(Path(file).read_text(encoding="utf-8-sig")) is not None
+    except OSError:
+        return True
 
 
 def nav_items(pages: list[Page]) -> list[NavPage | NavSection]:

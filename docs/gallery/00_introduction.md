@@ -58,4 +58,4 @@ In documents and sites, the blocks are drawn in the `print` theme, which suits a
 10. **Science, maths, music and games**: equations, astronomy, physics, chemistry, biology, music and chess.
 11. **Pictures, QR codes and barcodes**.
 
-`techwright diagram --list` lists every type, and `techwright diagram --help-type NAME` shows the syntax of one. The [user guide](../guide/03_writing.md#diagrams) has the options of each.
+`techwright diagram --list` lists every type, and `techwright diagram --help-type NAME` shows the syntax of one. The [user guide](../user/reference/writing.md#diagrams) has the options of each.
