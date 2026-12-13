@@ -72,7 +72,7 @@ function dialog(title, fields, okLabel = "OK") {
         inputs[field.name] = input;
         body.append(el("label", { class: "check" }, input, el("span", {}, field.title ? el("b", {}, field.title + ". ") : null, field.label)));
       } else if (field.type === "text-only") {
-        body.append(el("p", {}, field.label));
+        body.append(el("p", field.label.includes("\n") ? { class: "lines" } : {}, field.label));
       } else if (field.type === "select") {
         const input = el("select", {}, ...field.options.map(([value, label]) => el("option", { value, selected: value === field.value }, label)));
         inputs[field.name] = input;
@@ -366,6 +366,7 @@ async function contextMenu(event, node, project) {
     }
     items.push({ text: "Lint the project", run: () => lint(path) }, "-", { label: "Git" },
       node.change ? { text: "Close the change…", run: () => closeChange(path) } : { text: "Start a change…", run: () => startChange(path) },
+      ...(node.change ? [{ text: "Request review…", run: () => requestReview(path) }] : []),
       { text: "Save with message…", run: () => checkpoint(path) });
     if (!node.change) items.push({ text: "Roles…", run: () => spaceRoles(path) });
     items.push("-");
@@ -376,7 +377,8 @@ async function contextMenu(event, node, project) {
       { text: "Preview as poster", run: () => openFile(path).then(() => setPreview("poster")) }, "-",
       { label: "Convert to" },
       ...Object.entries(info.convert).map(([kind, label]) => ({ text: label, run: () => convert(path, kind) })), "-",
-      { text: "Lint", run: () => lint(path) }, { text: "History", run: () => showHistory(path) }, "-");
+      { text: "Lint", run: () => lint(path) }, { text: "History", run: () => showHistory(path) },
+      { text: "Approve…", run: () => approvePage(path) }, "-");
   } else if (!dir) {
     items.push({ text: "Open", run: () => openFile(path) }, { text: "History", run: () => showHistory(path) });
     if (/\.(html?|pdf|svg|png|jpe?g|gif|webp)$/i.test(path)) items.push({ text: "Open in a new tab", run: () => window.open("/raw/" + urlPath(path), "_blank") });
@@ -552,6 +554,7 @@ async function openFile(path, line = null, heading = null) {
     if (at >= 0) jumpTo(at + 1);
   }
   if (!$("[data-body=links]").hidden) showBacklinks(path).catch(fail);
+  if (!$("[data-body=review]").hidden && typeof showReview === "function") showReview(path).catch(fail);
 }
 
 function showActive() {

@@ -219,6 +219,7 @@ class SpaceConfig:
     roles: dict[str, list[str]] = field(default_factory=dict)  # role: the logins that have it
     blueprint: str | None = None  # the name or path of its blueprint
     control: str | None = None  # document control: none, light or controlled (see techwright.control)
+    release_formats: list[str] | None = None  # what a frozen release is built as (see techwright.freeze)
 
 
 @dataclass
@@ -232,6 +233,7 @@ class ProjectConfig:
     runtime: RuntimeSettings = field(default_factory=RuntimeSettings)
     c4: C4Settings = field(default_factory=C4Settings)
     report: Path | None = None  # reports.path: where `techwright build` writes its JSON report
+    release_formats: list[str] | None = None  # release_formats: what frozen releases are built as
     site: SiteConfig | None = None
     generators: list[GeneratorSpec] = field(default_factory=list)
     build: BuildSettings = field(default_factory=BuildSettings)
@@ -353,6 +355,27 @@ def _control(data: dict, where: str) -> str | None:
     return level
 
 
+def _release_formats(data: dict, where: str) -> list[str] | None:
+    from .freeze import FORMATS
+
+    raw = data.get("release_formats")
+    if raw is None:
+        return None
+    if not isinstance(raw, list) or not raw or not all(isinstance(f, str) and f in FORMATS for f in raw):
+        raise ConfigError(f"{where}: release_formats is a list of {', '.join(FORMATS)}")
+    return list(dict.fromkeys(raw))
+
+
+def release_formats_of(config: ProjectConfig, page: Path) -> list[str] | None:
+    """The release formats ``techwright.yml`` sets for a page: those of the deepest space holding it, else the
+    top level's, else None."""
+    page = Path(page).resolve()
+    held = [s for s in config.spaces.values() if s.release_formats and s.path in page.parents]
+    if held:
+        return max(held, key=lambda s: len(s.path.parts)).release_formats
+    return config.release_formats
+
+
 def _apply_control(config: ProjectConfig, own: str | None) -> None:
     """The document control of the project's folder and of each space that sets it: for lint, the deepest wins."""
     levels = {config.root.resolve(): own} if own else {}
@@ -365,7 +388,7 @@ def _parse_space(name: str, raw: Any, root: Path) -> SpaceConfig:
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
         raise ConfigError(f"{where}: a space's name is letters, digits, dots, dashes and underscores")
     data = _mapping(raw, where)
-    _only(data, ("path", "roles", "blueprint", "control"), where)
+    _only(data, ("path", "roles", "blueprint", "control", "release_formats"), where)
     path = _path(root, data.get("path"), f"{where}.path")
     if path != root.resolve() and root.resolve() not in path.parents:
         raise ConfigError(f"{where}.path must be a folder of the project")
@@ -376,7 +399,7 @@ def _parse_space(name: str, raw: Any, root: Path) -> SpaceConfig:
             raise ConfigError(f"{where}.roles.{role} must be a list of user names")
     blueprint = _typed(data, "blueprint", str, where)
     roles = {role: list(logins) for role, logins in roles.items()}
-    return SpaceConfig(name, path, roles, blueprint, _control(data, where))
+    return SpaceConfig(name, path, roles, blueprint, _control(data, where), _release_formats(data, where))
 
 
 # --- checking helpers ----------------------------------------------------------------------------
@@ -436,6 +459,7 @@ def parse_config(data: Any, root: Path) -> ProjectConfig:
             "spaces",
             "blueprint",
             "control",
+            "release_formats",
             *RESERVED_SECTIONS,
         ),
         "the top level",
@@ -480,6 +504,7 @@ def parse_config(data: Any, root: Path) -> ProjectConfig:
         config.spaces[str(name)] = _parse_space(str(name), raw, root)
     _apply_blueprints(config, _typed(top, "blueprint", str, "the top level"))
     _apply_control(config, _control(top, "the top level"))
+    config.release_formats = _release_formats(top, "the top level")
     reports = _mapping(top.get("reports", {}), "reports")
     _only(reports, ("path",), "reports")
     if "path" in reports:

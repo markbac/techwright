@@ -11,6 +11,7 @@
 <header class="top">
   <div class="brand"><span class="logo"></span>techwright <span class="muted" id="version"></span></div>
   <div class="spacer"></div>
+  <a class="ghost" href="/library" title="The approved versions of controlled documents">Library</a>
   <button class="ghost" id="jobs-badge" title="Jobs">Jobs <span class="count" id="jobs-running" hidden>0</span></button>
   <div class="menu-wrap">
     <button class="ghost" id="notes-badge" title="Notifications" hidden>🔔 <span class="count" id="notes-unread" hidden>0</span></button>
@@ -83,6 +84,7 @@
       <button data-side="lint">Lint</button>
       <button data-side="jobs">Jobs</button>
       <button data-side="history">History</button>
+      <button data-side="review">Review</button>
       <button data-side="search">Search</button>
       <button data-side="links">Links</button>
       <button data-side="tasks">Tasks</button>
@@ -114,6 +116,9 @@
     </div>
     <div class="side-body" data-body="tasks" hidden>
       <div class="history" id="tasks"></div>
+    </div>
+    <div class="side-body" data-body="review" hidden>
+      <div class="history" id="review"><p class="muted">Open a page of a change to see its review here.</p></div>
     </div>
     <div class="side-body" data-body="history" hidden>
       <div class="history" id="history"><p class="muted">Choose History on a file to see its versions.</p></div>

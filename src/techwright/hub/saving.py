@@ -184,6 +184,17 @@ class Saver:
             self._tell(people, "push", f"Could not push {name} of {worktree.name}: {exc}")
             return False
 
+    def push_ref(self, worktree: Path, ref: str, user: User | None = None) -> bool:
+        """Push one ref, such as a release tag, with the user's GitHub token. False when there is no remote."""
+        if not remote_url(worktree):
+            return False
+        try:
+            git(worktree, "push", "-q", "origin", ref, env=token_env(self._token(user)))
+            return True
+        except GitError as exc:
+            self._tell([user] if user else [], "push", f"Could not push {ref} of {worktree.name}: {exc}")
+            return False
+
     def pull(self, worktree: Path) -> str:
         """Bring the remote's changes into the worktree: "up to date", "fast-forward", "merged", "clash",
         "waiting" (edits not committed yet) or "no remote"."""

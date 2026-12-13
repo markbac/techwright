@@ -125,3 +125,104 @@ async function attachFiles(files, at) {
 $("#clone-project").addEventListener("click", () => cloneProject().catch(fail));
 $("#history-file").addEventListener("click", () => state.active && showHistory(state.active).catch(fail));
 addEventListener("pagehide", () => navigator.sendBeacon("/api/leave"));  // commit what you edited when you leave
+
+// --- document control: approve ---------------------------------------------------------------------
+
+async function approvePage(path) {
+  const doc = state.docs.get(path);
+  if (doc && doc.dirty) await saveDoc(doc);
+  const plan = await api("GET", "/api/approval" + q({ path }));
+  const lines = [
+    `${plan.number || "No document number"}: ${plan.title}`,
+    plan.last ? `Last release ${plan.last.version} on ${plan.last.date}, approved by ${plan.last.approver}.` : "No release yet: this is the first.",
+    ...plan.reasons.map((r) => "  " + r),
+  ];
+  if (plan.problems.length) {
+    return dialog("Approve", [{ type: "text-only", label: [...lines, "", "It cannot be approved:", ...plan.problems.map((p) => "• " + p)].join("\n") }], "Close");
+  }
+  if (!plan.may_approve) return toast(`Approving ${plan.number} needs the approver role in ${plan.space}`, true);
+  const fields = [{ type: "text-only", label: lines.join("\n") }];
+  if (plan.last) {
+    fields.push({ name: "level", type: "select", label: `Version (suggested: ${plan.suggested})`, value: plan.how === "front matter" ? "" : plan.suggested,
+      options: [...(plan.how === "front matter" ? [["", `${plan.version} (set in the front matter)`]] : []),
+        ...["patch", "minor", "major"].map((l) => [l, `${l.toUpperCase()}: ${bumped(plan.last.version, l)}`])] });
+  } else {
+    fields.push({ type: "text-only", label: `It is released as version ${plan.version}.` });
+  }
+  fields.push({ name: "applies_to", label: "Applies to (the code version)", value: plan.applies_to || "" },
+    { name: "note", label: "Note (optional)" });
+  if (projectOf(path).includes("~")) fields.push({ type: "text-only", label: "The change is merged into the project's branch first." });
+  const r = await dialog(`Approve ${plan.number}`, fields, "Approve");
+  if (!r) return;
+  const done = await api("POST", "/api/approve", { path, level: r.level || null, applies_to: r.applies_to || null, note: r.note || "" });
+  toast(`Approved ${done.tag}${done.merged ? `, merged ${done.merged}` : ""}${done.pushed ? ", pushed" : ""}${done.freeze ? "; its files are being frozen" : ""}`);
+  await loadProjects();
+  if (!$("[data-body=review]").hidden) showReview(path).catch(fail);
+}
+
+function bumped(version, level) {
+  const [a, b, c] = version.split(".").map(Number);
+  return level === "major" ? `${a + 1}.0.0` : level === "minor" ? `${a}.${b + 1}.0` : `${a}.${b}.${c + 1}`;
+}
+
+// --- review: comments against the sections of a change's pages ------------------------------------
+
+async function requestReview(path) {
+  const r = await dialog("Request review", [
+    { type: "text-only", label: "On GitHub this opens the change's pull request. Elsewhere it starts a review file in the change's branch. Reviewers are told." },
+    { name: "title", label: "Title", value: baseName(projectOf(path)).split("~").pop().replace(/-/g, " ") },
+  ], "Request");
+  if (!r) return;
+  const done = await api("POST", "/api/review", { path, title: r.title });
+  toast(done.kind === "github" ? `Pull request #${done.number} is open` : "Review requested");
+  if (state.active) showReview(state.active);
+}
+
+async function showReview(path) {
+  const box = $("#review");
+  if (!path || !projectOf(path).includes("~")) {
+    box.replaceChildren(el("p", { class: "muted" }, "Review is of a change: open a page of a change to see its comments."));
+    return;
+  }
+  const info = await api("GET", "/api/review" + q({ path }));
+  const when = (t) => (t ? new Date(t).toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" }) : "");
+  const head = el("div", { class: "history-head" }, el("b", {}, info.branch),
+    el("span", { class: "muted" }, info.requested ? (info.kind === "github" ? ` pull request #${info.number}` : " in review") : " not in review yet"));
+  const actions = el("div", { class: "actions" },
+    info.requested ? el("button", { class: "small", onclick: () => commentOn(path).catch(fail) }, "Comment on the selection…")
+      : el("button", { class: "small", onclick: () => requestReview(path).catch(fail) }, "Request review…"),
+    info.url ? el("a", { href: info.url, target: "_blank", rel: "noopener" }, "Open on GitHub") : null,
+    el("button", { class: "small", onclick: () => approvePage(path).catch(fail) }, "Approve…"));
+  const items = info.comments.map((c) => el("div", { class: "version comment" + (c.resolved ? " resolved" : "") },
+    el("div", {}, el("b", {}, c.section), c.resolved ? el("span", { class: "tag" }, "resolved") : null),
+    c.quote ? el("blockquote", {}, c.quote) : null,
+    el("div", {}, c.text),
+    el("div", { class: "muted" }, `${c.author}, ${when(c.time)}`),
+    ...c.replies.map((r) => el("div", { class: "reply" }, el("div", {}, r.text), el("div", { class: "muted" }, `${r.author}, ${when(r.time)}`))),
+    el("div", { class: "actions" },
+      c.line ? el("button", { class: "small", onclick: () => jumpTo(c.line) }, `Line ${c.line}`) : el("span", { class: "muted" }, "its text is gone"),
+      el("button", { class: "small", onclick: () => replyTo(path, c).catch(fail) }, "Reply…"),
+      el("button", { class: "small", onclick: () => api("POST", "/api/review/resolve", { path, comment: c.id, resolved: !c.resolved }).then(() => showReview(path)).catch(fail) },
+        c.resolved ? "Open again" : "Resolve"))));
+  box.replaceChildren(head, actions, ...(items.length ? items : [el("p", { class: "muted" }, info.requested ? "No comments on this page." : "")]));
+}
+
+async function commentOn(path) {
+  const quote = String(window.getSelection() || "").trim().slice(0, 500);
+  const r = await dialog("Comment", [
+    { type: "text-only", label: quote ? `On: “${quote.slice(0, 160)}${quote.length > 160 ? "…" : ""}”` : "Select text in the page first to comment on it; without a selection the comment is on the page." },
+    { name: "text", label: "Comment" },
+  ], "Comment");
+  if (!r || !r.text) return;
+  await api("POST", "/api/review/comment", { path, text: r.text, quote });
+  showReview(path);
+}
+
+async function replyTo(path, comment) {
+  const r = await dialog("Reply", [{ type: "text-only", label: comment.text }, { name: "text", label: "Reply" }], "Reply");
+  if (!r || !r.text) return;
+  await api("POST", "/api/review/reply", { path, comment: comment.id, text: r.text });
+  showReview(path);
+}
+
+document.querySelector('.side-tabs button[data-side="review"]').addEventListener("click", () => showReview(state.active).catch(fail));

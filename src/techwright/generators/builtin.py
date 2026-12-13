@@ -40,6 +40,7 @@ OPTIONS: dict[str, tuple[str, ...]] = {
     "coverage": ("source", "by", "chapters", "types", "topic", "stub_words", "title"),
     "c4": ("*source", "levels", "systems", "diagrams", "heading_offset"),
     "register": ("source", "title", "problems"),
+    "revision-history": ("*document", "title"),
 }
 C4_DIAGRAMS = ("plantuml", "mermaid", "none")
 COVERAGE_STUB_WORDS = 30  # a page with fewer words than this, or `status: stub`, is a stub
@@ -676,6 +677,46 @@ def register(spec: GeneratorSpec, project: ProjectConfig) -> str:
     return out
 
 
+def revision_history(spec: GeneratorSpec, project: ProjectConfig) -> str:
+    """The approved versions of one controlled ``document``, newest first, from its release tags: the date, the
+    approver, the code version it applies to, and the sections added, changed, renamed, moved and removed since
+    the version before (as ``techwright diff`` finds them). A build needs the tags: fetch them in CI."""
+    from techwright import approval, control
+    from techwright.hub.git import toplevel
+
+    page_path = _path(spec, project, "document")
+    if not page_path.is_file():
+        raise GeneratorError(f"{page_path} is not a file")
+    page = control.read(page_path)
+    repo = toplevel(page_path.parent)
+    out = _heading(spec, "Revision history")
+    if not page.number or repo is None:
+        return out + "The document has no document number, or is not in a Git repository, so it has no releases.\n"
+    found = approval.releases(repo, page.number)
+    if not found:
+        return out + f"{page.number} has no approved version yet.\n"
+    file = page_path.relative_to(repo).as_posix()
+    rows, previous = [], None
+    for release in found:
+        text = approval.text_at(repo, release.tag, release.path or file) or ""
+        if previous is None:
+            what = "First release"
+        else:
+            changes = approval.diff_markdown(previous, text)
+            what = "; ".join(_change_text(c) for c in changes) or "Wording or front matter only"
+        rows.append([release.version, release.date, release.approver.split(" <")[0], release.applies_to or "", what])
+        previous = text
+    return out + _table(["Version", "Date", "Approved by", "Applies to", "Changes"], rows[::-1]) + "\n"
+
+
+def _change_text(change) -> str:
+    if change.kind == "renamed":
+        return f"renamed {change.old.title} to {change.new.title}"
+    if change.kind == "removed":
+        return f"removed {change.old.title}"
+    return f"{change.kind} {change.new.title}"
+
+
 _COMMENT = re.compile(r"<!--.*?-->", re.DOTALL)
 
 
@@ -702,4 +743,5 @@ GENERATORS = {
     "coverage": coverage,
     "c4": c4,
     "register": register,
+    "revision-history": revision_history,
 }
