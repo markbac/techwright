@@ -85,6 +85,26 @@ def render_with_techwright(kind: str, source: Path, output: Path) -> None:
         raise FreezeError(f"{source.name} could not be built as {kind}: " + " ".join(tail))
 
 
+def _generate_for(source: Path) -> None:
+    """Write the generated pages ``source`` includes, at any depth, which are not in Git: an arc42 chapter
+    includes generated/context.md, which its project's generators write from the C4 model of the tag."""
+    from .config import ConfigError, find_config, load_config
+    from .directives import included
+    from .generators import GeneratorError, run_generators
+
+    found = find_config(source.parent)
+    if found is None:
+        return
+    try:
+        config = load_config(found)
+        wanted = included([source])
+        names = [spec.name for spec in config.generators if spec.output.resolve() in wanted]
+        if names:
+            run_generators(config, names)
+    except (ConfigError, GeneratorError) as exc:
+        raise FreezeError(f"{source.name}: the pages it includes could not be generated: {exc}") from None
+
+
 def find_release(repo: Path, number: str, version: str | None = None) -> approval.Release:
     found = approval.releases(repo, number)
     if not found:
@@ -115,6 +135,7 @@ def freeze(repo: Path, number: str, version: str | None = None, formats: list[st
         source = tree / release.path
         if not source.is_file():
             raise FreezeError(f"{release.path} is not in {release.tag}")
+        _generate_for(source)
         kinds = formats or formats_for(source, configured)
         built = scratch / "out"
         built.mkdir()
