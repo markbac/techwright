@@ -85,6 +85,17 @@ def render_with_techwright(kind: str, source: Path, output: Path) -> None:
         raise FreezeError(f"{source.name} could not be built as {kind}: " + " ".join(tail))
 
 
+def _generate_for(source: Path) -> None:
+    """Write the generated pages ``source`` includes, which a tree checked out at a tag does not have."""
+    from .config import ConfigError
+    from .generators import GeneratorError, generate_included
+
+    try:
+        generate_included(source)
+    except (ConfigError, GeneratorError) as exc:
+        raise FreezeError(f"{source.name}: the pages it includes could not be generated: {exc}") from None
+
+
 def find_release(repo: Path, number: str, version: str | None = None) -> approval.Release:
     found = approval.releases(repo, number)
     if not found:
@@ -115,6 +126,7 @@ def freeze(repo: Path, number: str, version: str | None = None, formats: list[st
         source = tree / release.path
         if not source.is_file():
             raise FreezeError(f"{release.path} is not in {release.tag}")
+        _generate_for(source)
         kinds = formats or formats_for(source, configured)
         built = scratch / "out"
         built.mkdir()

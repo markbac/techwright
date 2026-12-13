@@ -103,6 +103,9 @@ def render(kind: str, source: Path, output: Path) -> Path:
                      mermaid=settings.mermaid)  # fmt: skip
         return output
     project = {"variables": settings.variables, "conditions": settings.conditions, "mermaid": settings.mermaid}
+    from techwright.generators import generate_included
+
+    generate_included(source, runtime=_runtime)  # an arc42 chapter's generated/*.md, not in Git
     if kind == "docx":
         return DocxConverter(runtime=_runtime, **project).convert_file(source, output)
     if kind == "pptx":

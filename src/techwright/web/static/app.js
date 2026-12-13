@@ -741,7 +741,7 @@ function setPreview(kind) {
 
 async function startPreview(path, kind) {
   if (state.docs.get(path)?.dirty) await saveDoc(state.docs.get(path));
-  stopPreview(false);
+  stopPreview(preview.path !== path);  // another file: never leave the last file's preview showing under its error
   preview.path = path;
   try {
     const status = await api("POST", "/api/preview", { path, kind });

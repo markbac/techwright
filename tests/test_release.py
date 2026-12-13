@@ -89,6 +89,32 @@ def test_a_release_is_built_from_its_tag_once_with_checksums(repo):
         freeze.freeze(repo, "SN-PR-001", "9.9.9", render=fake_render)
 
 
+def test_the_pages_a_release_includes_are_generated_in_its_tree_first(tmp_path):
+    # An arc42 book includes generated pages, which are not in Git: freezing writes them from the tag.
+    folder = tmp_path / "repo"
+    (folder / "docs").mkdir(parents=True)
+    run("init", "-q", "-b", "main", cwd=folder)
+    (folder / ".gitignore").write_text("docs/generated/\n", encoding="utf-8")
+    (folder / "techwright.yml").write_text(
+        "content:\n  generators:\n    - {type: glossary, output: docs/generated/terms.md, source: docs/terms.yml}\n",
+        encoding="utf-8",
+    )
+    (folder / "docs" / "terms.yml").write_text("Pump: It moves water.\n", encoding="utf-8")
+    (folder / "docs" / "book.md").write_text(PAGE + "\n[[INCLUDE: generated/terms.md]]\n", encoding="utf-8")
+    run("add", "-A", cwd=folder)
+    run("-c", "user.name=A", "-c", "user.email=a@x", "commit", "-q", "-m", "Start", cwd=folder)
+    approval.approve(approval.plan(folder / "docs" / "book.md"), "Alice", "alice@example.com")
+    seen = []
+
+    def render(kind, source_path, output):
+        seen.append((source_path.parent / "generated" / "terms.md").read_text(encoding="utf-8"))
+        fake_render(kind, source_path, output)
+
+    freeze.freeze(folder, "SN-PR-001", formats=["pdf"], render=render)
+    assert "It moves water." in seen[0]
+    assert not (folder / "docs" / "generated").exists()  # written in the release's own tree, not the clone
+
+
 def test_the_formats_come_from_the_page_then_techwright_yml(tmp_path):
     page = tmp_path / "p.md"
     page.write_text("---\nrelease_formats: [html, pdf]\n---\n# P\n", encoding="utf-8")
