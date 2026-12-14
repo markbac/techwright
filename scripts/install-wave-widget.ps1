@@ -4,7 +4,7 @@
 
 .DESCRIPTION
     Wave Terminal (https://www.waveterm.dev/) keeps its sidebar widgets in widgets.json, in its configuration
-    folder (~\.config\waveterm). This script adds techwright's "preview" widget there, or updates it when techwright's
+    folder (~\.config\waveterm). This script adds techwright's widget there, or updates it when techwright's
     definition of it changed, and otherwise says it is up to date. Every other widget and key in widgets.json
     is kept as it is. A widgets.json that cannot be read is left alone, with a note saying why.
 

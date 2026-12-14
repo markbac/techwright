@@ -277,8 +277,11 @@ def widget(folder: str | None = None) -> dict:
     if folder:
         meta["cmd:cwd"] = folder
     return {
-        "icon": "eye",
-        "label": "preview",
+        # Wave takes only a Font Awesome name, so the nearest to techwright's logo, a page of lines, in its indigo,
+        # lightened to stand out on Wave's dark sidebar
+        "icon": "file-lines",
+        "color": "#818cf8",
+        "label": "techwright",
         "description": "techwright: live preview of a Markdown document, deck or poster",
         "display:order": 50,
         "blockdef": {"meta": meta},

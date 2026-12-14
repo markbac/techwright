@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import os
 import queue
+import re
 import subprocess
 import sys
 import threading
@@ -245,6 +246,9 @@ def test_a_wave_warning_leaves_the_exit_status_alone(monkeypatch, capsys):
 def test_the_widget_is_in_waves_format():
     definition = wave.widget("C:/docs")
     assert definition["icon"] and definition["label"]
+    assert re.fullmatch(r"[a-z0-9-]+", definition["icon"]), "Wave draws only a Font Awesome name, else its default"
+    assert definition["color"] == "#818cf8"  # techwright's indigo
+    assert definition["label"] == "techwright"
     meta = definition["blockdef"]["meta"]
     assert meta["view"] == "term" and meta["controller"] == "cmd" and meta["cmd"] == "techwright wave pick"
     assert meta["cmd:cwd"] == "C:/docs"

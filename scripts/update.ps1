@@ -11,7 +11,7 @@
                       the pull changes this script, the new version runs instead, with the same options
       2. Python       the project's own virtual environment, .venv in this folder, made from a Python 3.10
                       or later when it is missing or broken (-System or -Python: another Python instead)
-      3. Packages     pip install -e . into it (with the test tools when -Dev), then pip check, which
+      3. Packages     pip install -e .[web] into it (.[dev], with the test tools, when -Dev), then pip check, which
                       sees only techwright's own packages because the environment is techwright's alone
       4. Command      techwright runs, and the techwright on the PATH is this one: its folder is put first on your
                       user PATH when it is not already (-NoPath leaves the PATH alone)
@@ -218,7 +218,8 @@ try {
 
     # 3. Packages --------------------------------------------------------------------------------
     Write-Step "Packages"
-    $target = if ($Dev -or $Test) { '.[dev]' } else { '.' }
+    # The web extra too, so techwright web runs without another step; .[dev] has the web packages
+    $target = if ($Dev -or $Test) { '.[dev]' } else { '.[web]' }
     Invoke-Checked "pip install" "Read pip's message above; a proxy may need PIP_INDEX_URL or a certificate" $script:PythonExe ($script:PythonArgs + @('-m', 'pip', 'install', '--disable-pip-version-check', '--quiet', '--upgrade', 'pip'))
     # techwright's package was called py-doc: removed, so the two do not both own the commands
     $uninstall = $script:PythonArgs + @('-m', 'pip', 'uninstall', '--disable-pip-version-check', '--quiet', '--yes', 'py-doc')

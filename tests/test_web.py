@@ -523,3 +523,45 @@ def test_a_preview_writes_the_generated_pages_its_page_includes(tmp_path, monkey
     (tmp_path / "arch" / "generated" / "terms.md").write_text("By hand.\n", encoding="utf-8")
     render("preview-document", page, tmp_path / "out" / "page.html")
     assert seen[1] == "By hand.\n"  # a page that is there is left alone: techwright generate refreshes it
+
+
+def test_web_installs_its_missing_packages_in_its_own_environment(monkeypatch):
+    from techwright.web import cli
+
+    monkeypatch.setattr(cli.importlib.metadata, "requires", lambda name: [
+        'fastapi>=0.165.0; extra == "web"', 'uvicorn>=0.54.0; extra == "web"', 'pytest>=9; extra == "dev"', "pyyaml>=6"])  # fmt: skip
+    installed = {"uvicorn"}
+
+    def version(name):
+        if name not in installed:
+            raise cli.importlib.metadata.PackageNotFoundError(name)
+        return "1"
+
+    monkeypatch.setattr(cli.importlib.metadata, "version", version)
+    assert cli.web_requirements() == ["fastapi>=0.165.0"]
+    ran = []
+    monkeypatch.setattr(
+        cli.subprocess, "run", lambda command: ran.append(command) or type("Done", (), {"returncode": 0})
+    )
+    monkeypatch.setattr(cli.sys, "prefix", "/venv")
+    monkeypatch.setattr(cli.sys, "base_prefix", "/usr")
+    assert cli.install_web_packages(ImportError("fastapi"))
+    assert ran[0][1:] == ["-m", "pip", "install", "--disable-pip-version-check", "fastapi>=0.165.0"]
+
+
+def test_web_asks_before_installing_into_a_shared_python(monkeypatch, caplog):
+    from techwright.web import cli
+
+    monkeypatch.setattr(cli, "web_requirements", lambda: ["fastapi>=0.165.0"])
+    monkeypatch.setattr(cli.sys, "prefix", "/usr")
+    monkeypatch.setattr(cli.sys, "base_prefix", "/usr")
+    ran = []
+    monkeypatch.setattr(cli.subprocess, "run", lambda command: ran.append(command))
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: False, raising=False)
+    assert not cli.install_web_packages(ImportError("fastapi"))
+    assert not ran and "pip install" in caplog.text  # it cannot ask, so it says what to run
+    monkeypatch.setattr(cli.sys.stdin, "isatty", lambda: True, raising=False)
+    monkeypatch.setattr("builtins.input", lambda prompt: "n")
+    assert not cli.install_web_packages(ImportError("fastapi")) and not ran
+    monkeypatch.setattr(cli, "web_requirements", lambda: [])
+    assert not cli.install_web_packages(ImportError("something else")) and "cannot start" in caplog.text
