@@ -403,3 +403,36 @@ def test_the_server_has_a_git_name_when_its_account_has_none(tmp_path, monkeypat
     monkeypatch.setenv("GIT_CONFIG_NOSYSTEM", "1")
     monkeypatch.delenv("GIT_CONFIG_GLOBAL", raising=False)
     assert git_identity(tmp_path) == ("techwright", "techwright@localhost")
+
+
+# --- stopping the server ----------------------------------------------------------------------------
+
+
+def test_only_an_admin_or_the_servers_token_stops_the_server(root):
+    add(root, "boss", admin=True)
+    add(root, "bob")
+    stopped = []
+    with server(root, []) as client:
+        client.app.state.quit = lambda: stopped.append(True)
+        client.app.state.stop_token = "tok"
+        assert client.delete("/api/server").status_code == 401, "not signed in"
+        signed_in(client, "bob")
+        assert client.delete("/api/server").status_code == 403 and not stopped
+        assert client.delete("/api/server", headers={"X-Techwright-Stop": "wrong"}).status_code == 403
+        assert client.delete("/api/server", headers={"X-Techwright-Stop": "tok"}).json() == {"stopping": True}
+        assert stopped == [True], "techwright web stop's token"
+        client.post("/auth/logout")
+        signed_in(client, "boss")
+        assert client.delete("/api/server").is_success and stopped == [True, True]
+
+
+def test_a_server_not_run_by_techwright_web_says_it_cannot_stop_itself(root):
+    with server(root, []) as client:  # single-user mode: you are the admin
+        assert client.delete("/api/server").status_code == 409
+
+
+def test_web_stop_says_when_nothing_is_running(tmp_path, capsys):
+    from techwright.web.cli import run_stop
+
+    assert run_stop(["--root", str(tmp_path)]) == 1
+    assert "No techwright web is running" in capsys.readouterr().err

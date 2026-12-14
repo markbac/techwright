@@ -577,3 +577,7 @@ button.card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
 a:focus-visible, [tabindex]:focus-visible, .write-tool:focus-visible, .menu button:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .top button:focus-visible, .top a:focus-visible { outline: 2px solid #fff; outline-offset: 1px; }
 .phone-nav button:focus-visible { outline-offset: -3px; }
+
+/* The page after Quit: the server has stopped */
+main.stopped { max-width: 36rem; margin: 15vh auto; padding: 0 1.5rem; }
+main.stopped h1 { font-size: 1.5rem; margin-bottom: .5rem; }

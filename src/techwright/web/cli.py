@@ -6,11 +6,14 @@ import argparse
 import getpass
 import importlib
 import importlib.metadata
+import json
 import logging
 import os
 import re
+import secrets
 import subprocess
 import sys
+from collections.abc import Sequence
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
@@ -68,6 +71,8 @@ EXAMPLES = """examples:
   techwright web                                   serve ./workspace on http://127.0.0.1:8888, for you alone
   techwright web user add alice --admin            an account, so the server can be shared
   techwright web --root /srv/techwright/workspace --host 0.0.0.0
+  techwright web --root C:\\Work\\Docs --background  in the background, with no terminal to keep open
+  techwright web stop --root C:\\Work\\Docs          stop the server of that workspace
 
 With no accounts, the server is in single-user mode: you are its one user, named by git config, and it
 only listens on this computer. Add an account (`techwright web user add`) to share it; then everyone signs
@@ -95,6 +100,8 @@ def run_web(argv: list[str]) -> int:
         return run_user(argv[1:])
     if argv and argv[0] == "backup":
         return run_backup(argv[1:])
+    if argv and argv[0] == "stop":
+        return run_stop(argv[1:])
     parser = argparse.ArgumentParser(
         prog="techwright web",
         description="Serve techwright in the browser: explore, edit, preview, convert, build and lint projects",
@@ -123,10 +130,19 @@ def run_web(argv: list[str]) -> int:
                              "(default: .techwright/backups in the workspace)")  # fmt: skip
     parser.add_argument("--backup-hour", type=int, default=int(env("TECHWRIGHT_WEB_BACKUP_HOUR", "2")),
                         help="The hour of the night backups are made, local time (default: 2)")  # fmt: skip
+    parser.add_argument("--background", action="store_true",
+                        help="Run in the background, with no terminal to keep open: stop it with `techwright web stop` "
+                             "or Quit in the page's account menu. Its log is .techwright/web/server.log")  # fmt: skip
     noise = parser.add_mutually_exclusive_group()
     noise.add_argument("-q", "--quiet", action="store_true", help="Only show warnings and errors")
     noise.add_argument("-v", "--verbose", action="store_true", help="Show debug detail")
     args = parser.parse_args(argv)
+    if args.background:
+        from techwright._logging import configure_logging
+
+        configure_logging(quiet=args.quiet, verbose=args.verbose)
+        return start_background(Path(args.root).resolve(), [a for a in (argv or []) if a != "--background"],
+                                args.host, args.port)  # fmt: skip
 
     from techwright._logging import configure_logging
 
@@ -162,9 +178,141 @@ def run_web(argv: list[str]) -> int:
         **_webhook(env("TECHWRIGHT_WEB_GITHUB_WEBHOOK_SECRET")),
     )  # fmt: skip
     app = create_app(settings)
+    config = uvicorn.Config(app, host=args.host, port=args.port, log_level="warning" if args.quiet else "info",
+                            timeout_graceful_shutdown=GRACE)  # fmt: skip
+    server = uvicorn.Server(config)
+    token = secrets.token_urlsafe(24)
+    app.state.quit = lambda: setattr(server, "should_exit", True)
+    app.state.stop_token = token
+    record = server_record(root)
     logger.info("Workspace %s, on http://%s:%d/", root, args.host, args.port)
-    uvicorn.run(app, host=args.host, port=args.port, log_level="warning" if args.quiet else "info")
+    logger.info('Stop it with Ctrl+C, Quit in the page\'s account menu, or `techwright web stop --root "%s"`', root)
+    try:
+        record.parent.mkdir(parents=True, exist_ok=True)
+        record.write_text(json.dumps({"pid": os.getpid(), "host": args.host, "port": args.port, "token": token}),
+                          encoding="utf-8")  # fmt: skip
+        server.run()
+    finally:
+        try:
+            if json.loads(record.read_text(encoding="utf-8")).get("pid") == os.getpid():
+                record.unlink()
+        except (OSError, ValueError):
+            pass
     return 0
+
+
+GRACE = 5  # seconds a stopping server waits for open connections, such as a page's live document
+RECORD = Path(".techwright") / "web" / "server.json"  # the running server of a workspace: its process, port and token
+LOG = Path(".techwright") / "web" / "server.log"  # what a server in the background prints
+
+
+def server_record(root: Path) -> Path:
+    return root / RECORD
+
+
+def _local(host: str) -> str:
+    return "127.0.0.1" if host in ("0.0.0.0", "::", "") else host
+
+
+def start_background(root: Path, argv: list[str], host: str, port: int) -> int:
+    """Start ``techwright web`` with ``argv`` as a process of its own, with no console, and wait until it answers."""
+    import time
+    import urllib.request
+
+    log = root / LOG
+    log.parent.mkdir(parents=True, exist_ok=True)
+    command = [sys.executable, "-m", "techwright", "web", *argv]
+    options: dict = {"start_new_session": True}
+    if os.name == "nt":  # DETACHED_PROCESS | CREATE_NEW_PROCESS_GROUP | CREATE_NO_WINDOW
+        options = {"creationflags": 0x00000008 | 0x00000200 | 0x08000000}
+    with open(log, "ab") as out:
+        process = subprocess.Popen(command, stdin=subprocess.DEVNULL, stdout=out, stderr=subprocess.STDOUT,
+                                   cwd=os.getcwd(), **options)  # fmt: skip
+    address = f"http://{_local(host)}:{port}/"
+    for _ in range(120):
+        if process.poll() is not None:
+            tail = log.read_text(encoding="utf-8", errors="replace").splitlines()[-8:]
+            logger.error("techwright web stopped as it started:\n" + "\n".join(tail))
+            return 2
+        try:
+            urllib.request.urlopen(address + "healthz", timeout=1).close()
+            break
+        except OSError:
+            time.sleep(0.5)
+    else:
+        logger.error(f"techwright web did not answer at {address} within a minute. Its log: {log}")
+        return 2
+    logger.info(f"techwright web is running in the background on {address}")
+    logger.info(f'Stop it with: techwright web stop --root "{root}"   Its log: {log}')
+    return 0
+
+
+def run_stop(argv: Sequence[str]) -> int:
+    """``techwright web stop``: stop the server of a workspace, wherever it was started."""
+    import time
+    import urllib.error
+    import urllib.request
+
+    parser = argparse.ArgumentParser(prog="techwright web stop", description="Stop the techwright web of a workspace")
+    parser.add_argument(
+        "--root", default=os.environ.get("TECHWRIGHT_WEB_ROOT", "workspace"), help="The workspace folder"
+    )
+    args = parser.parse_args(argv)
+    from techwright._logging import configure_logging
+
+    configure_logging()
+    root = Path(args.root).resolve()
+    record = server_record(root)
+    try:
+        running = json.loads(record.read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        logger.error(f"No techwright web is running for {root}")
+        return 1
+    address = f"http://{_local(running['host'])}:{running['port']}/api/server"
+    request = urllib.request.Request(address, method="DELETE", headers={"X-Techwright-Stop": running["token"]})
+    try:
+        urllib.request.urlopen(request, timeout=5).close()
+    except (urllib.error.URLError, OSError) as exc:
+        if not _alive(running["pid"]):
+            record.unlink(missing_ok=True)
+            logger.info(f"techwright web for {root} had already stopped")
+            return 0
+        logger.warning(f"It did not answer ({exc}), so its process is stopped")
+        _end(running["pid"])
+    for _ in range(int(GRACE * 4) + 40):
+        if not _alive(running["pid"]):
+            record.unlink(missing_ok=True)
+            logger.info(f"Stopped techwright web for {root}")
+            return 0
+        time.sleep(0.25)
+    _end(running["pid"])
+    record.unlink(missing_ok=True)
+    logger.info(f"Stopped techwright web for {root}, which was still finishing")
+    return 0
+
+
+def _alive(pid: int) -> bool:
+    if os.name == "nt":
+        found = subprocess.run(["tasklist", "/FI", f"PID eq {pid}", "/NH", "/FO", "CSV"], capture_output=True,
+                               text=True, errors="replace")  # fmt: skip
+        return f'"{pid}"' in found.stdout
+    try:
+        os.kill(pid, 0)
+    except OSError:
+        return False
+    return True
+
+
+def _end(pid: int) -> None:
+    if os.name == "nt":
+        subprocess.run(["taskkill", "/PID", str(pid), "/T", "/F"], capture_output=True)
+    else:
+        import signal
+
+        try:
+            os.kill(pid, signal.SIGTERM)
+        except OSError:
+            pass
 
 
 def _first_admin(store, password: str | None, host: str) -> bool:

@@ -8,6 +8,7 @@ import logging
 import mimetypes
 import os
 import re
+import secrets
 import threading
 from dataclasses import dataclass
 from importlib import resources
@@ -174,6 +175,15 @@ class PreviewBody(BaseModel):
     kind: str = "document"
 
 
+SHUTDOWN_LIMIT = 15  # seconds the server's own shutdown may take before it ends at once
+
+
+def _stop_now() -> None:
+    logger.warning(f"The server took over {SHUTDOWN_LIMIT} s to stop, so it stops now")
+    logging.shutdown()
+    os._exit(0)
+
+
 def create_app(settings: Settings, jobs: JobManager | None = None, previews: PreviewManager | None = None) -> FastAPI:
     workspace = Workspace(settings.root)
     jobs = jobs or JobManager(settings.workers, settings.timeout)
@@ -248,6 +258,10 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
                              stop), daemon=True, name="reminders").start()  # fmt: skip
         threading.Thread(target=app.state.arranger.run, args=(stop,), daemon=True, name="c4-arrange").start()
         yield
+        # However the server stops, it stops: a step that hangs below (a commit waiting on Git) ends with it
+        watchdog = threading.Timer(SHUTDOWN_LIMIT, _stop_now)
+        watchdog.daemon = True
+        watchdog.start()
         await live.stop()  # every live document is written to its file
         stop.set()
         app.state.arranger.close()  # every Structurizr Local it started stops with the server
@@ -257,6 +271,21 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
         previews.close()  # the preview worker stops with the server
 
     app = FastAPI(title="techwright web", version=__version__, docs_url=None, redoc_url=None, lifespan=lifespan)
+
+    @app.delete("/api/server")
+    def quit_server(request: Request):
+        """Stop the server: Quit in the account menu (an admin; a DELETE, which another site's page cannot send
+        here), or ``techwright web stop`` with the token the server wrote beside its workspace."""
+        token = getattr(app.state, "stop_token", None)
+        sent = request.headers.get("X-Techwright-Stop")
+        if not (token and sent and secrets.compare_digest(sent, token)):
+            if not request.state.user.admin:
+                raise WorkspaceError("Only an admin can stop the server", 403)
+        stop = getattr(app.state, "quit", None)
+        if stop is None:
+            raise WorkspaceError("This server is not run by techwright web, so it cannot stop itself", 409)
+        logger.info("Stopping, as asked")
+        return JSONResponse({"stopping": True}, background=BackgroundTask(stop))
 
     @app.post(webhook.PATH)
     async def github_webhook(request: Request):

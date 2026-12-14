@@ -55,6 +55,7 @@ function userMenu() {
     if (me.admin) items.push(item("Users…", users));
     items.push(el("hr"), item("Sign out", signOut));
   }
+  if (me.admin || me.single_user) items.push(el("hr"), item("Quit: stop the server…", quitServer, true));
   menu.replaceChildren(...items);
   menu.hidden = false;
 }
@@ -92,6 +93,14 @@ async function changePassword() {
   if (!r) return;
   await api("POST", "/api/me/password", r);
   toast("Password changed");
+}
+
+async function quitServer() {
+  const others = me.single_user ? "" : " Everyone using it is disconnected.";
+  if (!confirm(`Stop techwright web?${others} Live edits are saved first. Start it again with techwright web.`)) return;
+  await api("DELETE", "/api/server");
+  document.body.replaceChildren(el("main", { class: "stopped" }, el("h1", {}, "techwright web has stopped"),
+    el("p", {}, "Your edits are saved. Start it again with ", el("code", {}, "techwright web"), ", then reload this page.")));
 }
 
 async function signOut() {
