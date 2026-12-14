@@ -12,7 +12,22 @@ import { css } from "@codemirror/lang-css";
 import { shell } from "@codemirror/legacy-modes/mode/shell";
 import { powerShell } from "@codemirror/legacy-modes/mode/powershell";
 import { standardSQL } from "@codemirror/legacy-modes/mode/sql";
-import { c, cpp, csharp, java } from "@codemirror/legacy-modes/mode/clike";
+import { c, cpp, csharp, java, kotlin, scala, objectiveC, dart, shader } from "@codemirror/legacy-modes/mode/clike";
+import { perl } from "@codemirror/legacy-modes/mode/perl";
+import { r } from "@codemirror/legacy-modes/mode/r";
+import { swift } from "@codemirror/legacy-modes/mode/swift";
+import { vb } from "@codemirror/legacy-modes/mode/vb";
+import { verilog } from "@codemirror/legacy-modes/mode/verilog";
+import { vhdl } from "@codemirror/legacy-modes/mode/vhdl";
+import { protobuf } from "@codemirror/legacy-modes/mode/protobuf";
+import { cmake } from "@codemirror/legacy-modes/mode/cmake";
+import { haskell } from "@codemirror/legacy-modes/mode/haskell";
+import { erlang } from "@codemirror/legacy-modes/mode/erlang";
+import { pascal } from "@codemirror/legacy-modes/mode/pascal";
+import { octave } from "@codemirror/legacy-modes/mode/octave";
+import { tcl } from "@codemirror/legacy-modes/mode/tcl";
+import { nginx } from "@codemirror/legacy-modes/mode/nginx";
+import { groovy } from "@codemirror/legacy-modes/mode/groovy";
 import { go } from "@codemirror/legacy-modes/mode/go";
 import { rust } from "@codemirror/legacy-modes/mode/rust";
 import { toml } from "@codemirror/legacy-modes/mode/toml";
@@ -53,7 +68,33 @@ const NAMED = {
   clojure: () => stream(clojure), ruby: () => stream(ruby), rb: () => stream(ruby),
   latex: () => stream(stex), tex: () => stream(stex),
   structurizr: () => structurizrLanguage, dsl: () => structurizrLanguage,
+  // Source files, by their usual suffixes
+  cc: () => stream(cpp), cxx: () => stream(cpp), hpp: () => stream(cpp), hh: () => stream(cpp), hxx: () => stream(cpp),
+  ino: () => stream(cpp), ipp: () => stream(cpp), tpp: () => stream(cpp),
+  m: () => stream(objectiveC), mm: () => stream(objectiveC), objc: () => stream(objectiveC),
+  kotlin: () => stream(kotlin), kt: () => stream(kotlin), kts: () => stream(kotlin), scala: () => stream(scala),
+  dart: () => stream(dart), glsl: () => stream(shader), hlsl: () => stream(shader), frag: () => stream(shader), vert: () => stream(shader),
+  mjs: () => javascript().language, cjs: () => javascript().language, jsx: () => javascript({ jsx: true }).language,
+  tsx: () => javascript({ typescript: true, jsx: true }).language, pyw: () => python().language, pyi: () => python().language,
+  perl: () => stream(perl), pl: () => stream(perl), pm: () => stream(perl), r: () => stream(r),
+  swift: () => stream(swift), vb: () => stream(vb), bas: () => stream(vb), vbs: () => stream(vb),
+  verilog: () => stream(verilog), v: () => stream(verilog), sv: () => stream(verilog), svh: () => stream(verilog),
+  vhdl: () => stream(vhdl), vhd: () => stream(vhdl), proto: () => stream(protobuf), protobuf: () => stream(protobuf),
+  cmake: () => stream(cmake), haskell: () => stream(haskell), hs: () => stream(haskell),
+  erlang: () => stream(erlang), erl: () => stream(erlang), pascal: () => stream(pascal), pas: () => stream(pascal),
+  matlab: () => stream(octave), octave: () => stream(octave), tcl: () => stream(tcl), nginx: () => stream(nginx),
+  groovy: () => stream(groovy), gradle: () => stream(groovy), bash_profile: () => stream(shell), zsh: () => stream(shell),
+  bashrc: () => stream(shell), psm1: () => stream(powerShell), psd1: () => stream(powerShell),
+  conf: () => stream(properties), env: () => stream(properties), editorconfig: () => stream(properties),
+  jsonc: () => json().language, json5: () => json().language, geojson: () => json().language,
+  xsd: () => xml().language, xsl: () => xml().language, xslt: () => xml().language, csproj: () => xml().language,
+  vcxproj: () => xml().language, props: () => xml().language, targets: () => xml().language, resx: () => xml().language,
+  plist: () => xml().language, xaml: () => xml().language, scss: () => css().language, less: () => css().language,
 };
+
+// Files known by their whole name, without a suffix of their own
+const BY_NAME = { makefile: () => stream(shell), dockerfile: () => stream(dockerFile), "cmakelists.txt": () => stream(cmake),
+  jenkinsfile: () => stream(groovy), vagrantfile: () => stream(ruby), gemfile: () => stream(ruby), rakefile: () => stream(ruby) };
 
 /** The language of a fence's info string (```mermaid, ```python title="x"), or null for plain text. */
 export function fenceLanguage(info) {
@@ -78,6 +119,8 @@ export function languageFor(path) {
   }
   if (suffix === "html" || suffix === "htm") return html();
   if (suffix === "dsl") return structurizr();  // a Structurizr workspace: with folding of its blocks and snippets
-  const language = DIAGRAM_FILES[suffix] ? diagramLanguage(DIAGRAM_FILES[suffix]) : NAMED[suffix] ? NAMED[suffix]() : null;
+  const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
+  const language = BY_NAME[name] ? BY_NAME[name]() : DIAGRAM_FILES[suffix] ? diagramLanguage(DIAGRAM_FILES[suffix])
+    : NAMED[suffix] ? NAMED[suffix]() : null;
   return language ? new LanguageSupport(language) : [];
 }

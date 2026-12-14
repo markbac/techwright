@@ -179,6 +179,14 @@ code { font-family: var(--mono); font-size: .92em; background: var(--panel-2); p
 .viewer { position: absolute; inset: 0; overflow: auto; padding: 24px; display: flex; flex-direction: column; align-items: center; gap: 16px; }
 .viewer img { max-width: 100%; box-shadow: var(--shadow); background: repeating-conic-gradient(#ddd 0 25%, #fff 0 50%) 0 0 / 16px 16px; }
 .viewer .facts { color: var(--muted); }
+/* PDF and Word: the document fills the pane, its buttons above it */
+.viewer.document { padding: 0; gap: 0; align-items: stretch; }
+.viewer.document .viewer-buttons { padding: 8px 12px; border-bottom: 1px solid var(--line, #e5e7eb); }
+.viewer iframe.pdf { flex: 1; width: 100%; border: 0; background: #fff; }
+.viewer .word { flex: 1; overflow: auto; background: #e5e7eb; }
+.viewer .word .facts { padding: 24px; }
+.viewer .word .docx-wrapper { padding: 24px; background: transparent; }
+.viewer .word section.docx { box-shadow: var(--shadow); margin: 0 auto 24px; }
 
 /* menus and dialogs */
 .menu-wrap { position: relative; }
