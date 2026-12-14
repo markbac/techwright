@@ -281,7 +281,7 @@ def widget(folder: str | None = None) -> dict:
         # lightened to stand out on Wave's dark sidebar
         "icon": "file-lines",
         "color": "#818cf8",
-        "label": "preview",
+        "label": "techwright",
         "description": "techwright: live preview of a Markdown document, deck or poster",
         "display:order": 50,
         "blockdef": {"meta": meta},

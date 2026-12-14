@@ -231,7 +231,7 @@ To keep the browser, use `--no-wave`, or set `TECHWRIGHT_NO_WAVE=1` to turn the 
 
 #### The sidebar widget
 
-The widget is a "preview" button in Wave's sidebar: a page of lines in techwright's indigo. Wave draws only its own set of icons, so this is the nearest to techwright's logo. It opens a terminal pane that runs `techwright wave pick`. That lists the Markdown files in the folder and below it, and asks which one to preview. You answer with a number, a file, or a folder to look in.
+The widget is a "techwright" button in Wave's sidebar: a page of lines in techwright's indigo. Wave draws only its own set of icons, so this is the nearest to techwright's logo. It opens a terminal pane that runs `techwright wave pick`. That lists the Markdown files in the folder and below it, and asks which one to preview. You answer with a number, a file, or a folder to look in.
 
 It then asks whether the file is a document, slides or a poster, with a guess from the front matter, and starts `techwright preview`, which opens the preview pane beside it. Wave's widgets cannot pass a file, so `techwright wave pick FILE` skips the question when run by hand.
 

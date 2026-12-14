@@ -4,11 +4,63 @@ from __future__ import annotations
 
 import argparse
 import getpass
+import importlib
+import importlib.metadata
 import logging
 import os
+import re
+import subprocess
+import sys
 from pathlib import Path
 
 logger = logging.getLogger(__name__)
+
+
+def web_requirements() -> list[str]:
+    """The packages of techwright's ``web`` extra that are not installed, as pip takes them: fastapi>=0.165.0."""
+    try:
+        listed = importlib.metadata.requires("techwright") or []
+    except importlib.metadata.PackageNotFoundError:
+        return []
+    missing = []
+    for line in listed:
+        spec, _, marker = line.partition(";")
+        if not re.search(r"""extra\s*==\s*["']web["']""", marker):
+            continue
+        name = re.match(r"[A-Za-z0-9._-]+", spec.strip())[0]
+        try:
+            importlib.metadata.version(name)
+        except importlib.metadata.PackageNotFoundError:
+            missing.append(spec.strip())
+    return missing
+
+
+def install_web_packages(error: ImportError) -> bool:
+    """Install the web extra's missing packages into this Python. In a virtual environment, such as the .venv of
+    update.ps1, that is techwright's own, so it goes ahead; in a shared Python it asks first, or says what to run.
+    True when they are installed now."""
+    missing = web_requirements()
+    if not missing:
+        logger.error(f"techwright web cannot start: {error}")
+        return False
+    command = [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", *missing]
+    shown = " ".join(f'"{part}"' if " " in part or ">" in part else part for part in command)
+    names = ", ".join(re.match(r"[A-Za-z0-9._-]+", spec)[0] for spec in missing)
+    own = sys.prefix != sys.base_prefix  # a virtual environment
+    if not own:
+        if not sys.stdin.isatty():
+            logger.error(f"techwright web needs packages that are not installed ({names}). Install them with: {shown}")
+            return False
+        answer = input(f"techwright web needs {names}, which {sys.executable} does not have. Install them? [Y/n] ")
+        if answer.strip().lower() not in ("", "y", "yes"):
+            logger.error(f"Not installed. Install them yourself with: {shown}")
+            return False
+    logger.info(f"Installing what techwright web needs into {sys.prefix}: {names}")
+    if subprocess.run(command).returncode != 0:
+        logger.error(f"pip could not install them. Read pip's message above, then run: {shown}")
+        return False
+    return True
+
 
 LOCAL = ("127.0.0.1", "localhost", "::1")
 
@@ -83,9 +135,13 @@ def run_web(argv: list[str]) -> int:
         import uvicorn
 
         from .app import Settings, create_app
-    except ImportError:
-        logger.error("techwright web needs its extra packages: pip install -e .[web]")
-        return 2
+    except ImportError as exc:
+        if not install_web_packages(exc):
+            return 2
+        importlib.invalidate_caches()
+        import uvicorn
+
+        from .app import Settings, create_app
 
     from ..hub.store import Store
     from .people import hub_file

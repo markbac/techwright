@@ -248,6 +248,7 @@ def test_the_widget_is_in_waves_format():
     assert definition["icon"] and definition["label"]
     assert re.fullmatch(r"[a-z0-9-]+", definition["icon"]), "Wave draws only a Font Awesome name, else its default"
     assert definition["color"] == "#818cf8"  # techwright's indigo
+    assert definition["label"] == "techwright"
     meta = definition["blockdef"]["meta"]
     assert meta["view"] == "term" and meta["controller"] == "cmd" and meta["cmd"] == "techwright wave pick"
     assert meta["cmd:cwd"] == "C:/docs"

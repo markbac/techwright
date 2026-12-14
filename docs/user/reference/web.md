@@ -16,6 +16,8 @@ pip install -e ".[web]"
 techwright web                    # ./workspace on http://127.0.0.1:8888, for you alone
 ```
 
+`scripts/update.ps1` installs the web packages too. If any are missing when `techwright web` starts, it installs them. In a virtual environment, such as the `.venv` that `update.ps1` makes, it goes ahead. In a shared Python it asks first. When it cannot ask, it prints the `pip` command to run.
+
 > **Important:** The server runs techwright on whatever is uploaded, and builds start containers. Keep it on your own network, or reach it through a virtual private network (VPN) such as Tailscale. Never forward a port to it from the internet.
 
 ## Single-user mode
