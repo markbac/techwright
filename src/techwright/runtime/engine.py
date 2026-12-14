@@ -102,6 +102,8 @@ class Runtime:
         self._paths: dict[str, str] = {}
         self._drives: dict[str, str] = {}  # a drive letter and where WSL mounts it, such as /mnt/d
         self._ids: tuple[int, int] | None = None
+        self._awake: subprocess.Popen | None = None  # keeps WSL running while this program is (stay_awake)
+        self._awake_lock = threading.Lock()
 
     # --- reaching the engine -----------------------------------------------------------------
 
@@ -115,7 +117,34 @@ class Runtime:
             return []
         return [*self.wsl_exe, *(["-d", self.wsl_distro] if self.wsl_distro else []), "--exec"]
 
+    def stay_awake(self) -> None:
+        """Keep the WSL distro, and Docker in it, running for as long as this program runs (nothing on Linux).
+
+        WSL stops a distro seconds after its last ``wsl.exe`` exits, and starting it and Docker again takes
+        seconds, so without this a preview or ``techwright web`` paid that on every build after a pause. The
+        keeper is a ``cat`` in the distro reading a pipe from this program: when the program ends, however
+        it ends, the pipe closes, ``cat`` exits and WSL may stop as before.
+        """
+        if not self.windows:
+            return
+        with self._awake_lock:
+            if self._awake is not None and self._awake.poll() is None:
+                return
+            command = [*self._prefix(), "cat"]
+            logger.debug("Keeping WSL running while techwright runs: %s", " ".join(command))
+            try:
+                self._awake = subprocess.Popen(
+                    command,
+                    stdin=subprocess.PIPE,
+                    stdout=subprocess.DEVNULL,
+                    stderr=subprocess.DEVNULL,
+                    creationflags=0x08000000,  # CREATE_NO_WINDOW
+                )
+            except OSError:
+                self._awake = None  # wsl.exe missing: the command that follows says so
+
     def _spawn(self, args: Sequence[str], *, capture_input: bytes | None = None) -> subprocess.Popen:
+        self.stay_awake()
         command = [*self._prefix(), *args]
         logger.debug("Running: %s", " ".join(command))
         try:
