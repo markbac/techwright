@@ -267,3 +267,27 @@ def test_docker_missing_inside_wsl_says_how_to_install_it():
     )
     with pytest.raises(EnvironmentProblem, match="not installed inside the WSL distro"):
         runtime._raise_environment(result, running=True)
+
+
+def test_wsl_is_kept_running_while_techwright_runs_and_no_longer(tmp_path):
+    # The keeper reads a pipe from this program, as `cat` in the distro does: it ends when the pipe closes
+    reader = [sys.executable, "-c", "import sys; sys.stdin.read()"]
+    runtime = Runtime(IMAGE, docker="docker", wsl_exe=reader, platform_name="windows")
+    runtime.stay_awake()
+    keeper = runtime._awake
+    assert keeper is not None and keeper.poll() is None
+    assert keeper.args[-2:] == ["--exec", "cat"]
+    runtime.stay_awake()
+    assert runtime._awake is keeper, "one keeper, however often it is asked"
+    keeper.stdin.close()  # as when techwright ends, however it ends
+    assert keeper.wait(10) == 0
+    runtime.stay_awake()
+    assert runtime._awake is not keeper and runtime._awake.poll() is None, "a keeper that ended is started again"
+    runtime._awake.stdin.close()
+    runtime._awake.wait(10)
+
+
+def test_linux_needs_no_keeper(engine):
+    runtime = linux(engine)
+    runtime.stay_awake()
+    assert runtime._awake is None
