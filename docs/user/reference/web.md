@@ -20,6 +20,25 @@ techwright web                    # ./workspace on http://127.0.0.1:8888, for yo
 
 > **Important:** The server runs techwright on whatever is uploaded, and builds start containers. Keep it on your own network, or reach it through a virtual private network (VPN) such as Tailscale. Never forward a port to it from the internet.
 
+## Starting and stopping
+
+`techwright web` runs until you stop it, in any of these ways:
+
+- **Ctrl+C** in its terminal.
+- **Quit** in the page's account menu, the button with your name. In single-user mode it is yours; with accounts, only an admin has it.
+- **`techwright web stop --root FOLDER`** from another terminal, for the server of that workspace.
+
+Live edits are saved, and waiting commits are made, before it stops. A server still stopping after 15 seconds ends at once.
+
+To keep it running without a terminal open, start it in the background:
+
+```bash
+techwright web --root C:\Work\Docs --background   # prints the address, then returns
+techwright web stop --root C:\Work\Docs           # stops it
+```
+
+What it prints goes to `.techwright/web/server.log` in the workspace. A running server writes its port and a stop token to `.techwright/web/server.json` there, which `techwright web stop` reads.
+
 ## Single-user mode
 
 With no accounts, the server is in single-user mode. Everyone who reaches the page is you, named by `git config user.name` and `user.email`, and may do everything. That suits a PC, so in this mode the server only listens on this computer (`127.0.0.1`). It refuses another address until there is an account.
