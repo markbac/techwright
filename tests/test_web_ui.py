@@ -194,3 +194,16 @@ def test_a_page_is_linted_as_it_is_typed(root):
         assert clean.json()["issues"] == []
         assert client.post("/api/lint/text", json={"path": "demo/notes.txt", "text": "x"}).status_code == 400
         assert client.post("/api/lint/text", json={"path": "../outside.md", "text": "x"}).status_code == 400
+
+
+def test_source_word_and_pdf_files_each_open_in_their_own_view(root):
+    client = TestClient(create_app(Settings(root=root, git_loop=False), JobManager(1, timeout=60)))
+    # Any file but a known binary one opens in the editor; the server says when one is not text after all
+    (root / "demo" / "meter.c").write_text("int main(void) { return 0; }\n", encoding="utf-8")
+    assert client.get("/api/file", params={"path": "demo/meter.c"}).json()["text"].startswith("int main")
+    (root / "demo" / "blob.dat").write_bytes(b"\x00\x01binary")
+    assert client.get("/api/file", params={"path": "demo/blob.dat"}).status_code == 415
+    page = client.get("/static/app.js").text
+    assert "const BINARY" in page and "isPdf(path)" in page and "isWord(path)" in page
+    viewer = client.get("/static/docx.js")  # the Word viewer, a bundle of its own loaded when a .docx is opened
+    assert viewer.status_code == 200 and "techwrightDocx" in viewer.text

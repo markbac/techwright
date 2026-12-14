@@ -23,8 +23,12 @@ const projectOf = (path) => path.split("/")[0];
 const isMarkdown = (path) => /\.(md|markdown)$/i.test(path);
 const isModel = (path) => /\.dsl$/i.test(path);  // a Structurizr workspace, or a part of one it includes
 const isImage = (path) => /\.(png|jpe?g|gif|webp|svg|bmp|ico)$/i.test(path);
-const TEXT = /\.(md|markdown|txt|ya?ml|json|csv|tsv|py|puml|iuml|plantuml|dot|gv|mmd|dsl|svg|html?|css|js|lua|toml|ini|cfg|xml|bpmn|bpmnt|archt|d2|pikchr|tex|bib|sh|ps1|rst|adoc)$/i;
-const isText = (path) => TEXT.test(path) || baseName(path).startsWith(".");
+// Files that are never text. Any other file opens in the editor, as source code, a log or a note; the server says
+// when one is not text after all (it has a zero byte, as binaries do), and the page shows it as a file instead
+const BINARY = /\.(png|jpe?g|gif|webp|bmp|ico|tiff?|pdf|docx?|dotx|xlsx?|xlsm|pptx?|potx|od[tspg]|rtf|zip|7z|gz|tgz|bz2|xz|rar|tar|jar|war|whl|egg|exe|dll|so|dylib|bin|o|obj|a|lib|pdb|class|pyc|pyd|wasm|woff2?|ttf|otf|eot|mp3|mp4|m4a|wav|ogg|flac|mov|avi|mkv|webm|sqlite3?|db|mdb|accdb|psd|ai|eps|vsdx?|msi|cab|iso|img|dmg|elf|hex|map|lnk)$/i;
+const isText = (path) => !BINARY.test(path);
+const isPdf = (path) => /\.pdf$/i.test(path);
+const isWord = (path) => /\.docx$/i.test(path);
 const urlPath = (path) => path.split("/").map(encodeURIComponent).join("/");
 
 // --- server calls ----------------------------------------------------------------------------
@@ -602,12 +606,34 @@ function makeEditor() {
   editor.getWrapperElement().hidden = true;
 }
 
+// The Word viewer is a bundle of its own, loaded the first time a .docx is opened
+let wordViewer = null;
+function loadWordViewer() {
+  wordViewer ||= new Promise((resolve, reject) => {
+    const script = el("script", { src: "/static/docx.js" });
+    script.onload = () => resolve(window.techwrightDocx);
+    script.onerror = () => { wordViewer = null; reject(new Error("the Word viewer did not load")); };
+    document.head.append(script);
+  });
+  return wordViewer;
+}
+
+async function showWord(path, raw, page) {
+  const [viewer, response] = await Promise.all([loadWordViewer(), fetch(raw + "?t=" + Date.now())]);
+  if (!response.ok) throw new Error(`the server answered ${response.status}`);
+  const data = await response.arrayBuffer();
+  if (state.active !== path) return;  // another file was opened meanwhile
+  page.replaceChildren();
+  await viewer.render(data, page);
+}
+
 async function openFile(path, line = null, heading = null) {
   hideMenus();
   if (window.meReady) await meReady;
   let doc = state.docs.get(path);
   if (!doc) {
-    doc = { path, dirty: false, kind: isText(path) ? "text" : isImage(path) ? "image" : "binary" };
+    doc = { path, dirty: false, kind: isImage(path) && !/\.svg$/i.test(path) ? "image" : isPdf(path) ? "pdf"
+      : isWord(path) ? "word" : isText(path) ? "text" : "binary" };
     let data = null;
     if (doc.kind === "text") {
       try {
@@ -685,11 +711,19 @@ function showActive() {
   } else {
     viewer.hidden = false;
     const raw = "/raw/" + urlPath(doc.path);
-    viewer.replaceChildren(
-      doc.kind === "image" ? el("img", { src: raw + "?t=" + Date.now(), alt: doc.path }) : el("p", { class: "facts" }, "This file is not shown here."),
-      el("div", {}, el("a", { href: "/api/download" + q({ path: doc.path }) }, el("button", {}, "Download")), " ",
-        /\.(html?|pdf|svg)$/i.test(doc.path) ? el("a", { href: raw, target: "_blank" }, el("button", {}, "Open in a new tab")) : null),
-    );
+    const buttons = el("div", { class: "viewer-buttons" }, el("a", { href: "/api/download" + q({ path: doc.path }) }, el("button", {}, "Download")), " ",
+      /\.(html?|pdf|svg)$/i.test(doc.path) ? el("a", { href: raw, target: "_blank" }, el("button", {}, "Open in a new tab")) : null);
+    viewer.classList.toggle("document", doc.kind === "pdf" || doc.kind === "word");
+    if (doc.kind === "image") viewer.replaceChildren(el("img", { src: raw + "?t=" + Date.now(), alt: doc.path }), buttons);
+    else if (doc.kind === "pdf") {
+      // The browser's own PDF viewer, with its pages, search, zoom and printing
+      viewer.replaceChildren(buttons, el("iframe", { class: "pdf", src: raw + "?t=" + Date.now(), title: doc.path }));
+    } else if (doc.kind === "word") {
+      const page = el("div", { class: "word" }, el("p", { class: "facts" }, "Opening…"));
+      viewer.replaceChildren(buttons, page);
+      showWord(doc.path, raw, page).catch((error) => page.replaceChildren(el("p", { class: "facts" },
+        `This document could not be shown here (${error.message}). Download it to open it in Word.`)));
+    } else viewer.replaceChildren(el("p", { class: "facts" }, "This file is not shown here."), buttons);
   }
   updateSaveState();
   // A Markdown page previews as a document until you choose otherwise; "No preview" once chosen is kept
