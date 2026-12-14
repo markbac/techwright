@@ -138,7 +138,9 @@ class Runtime:
                     stdin=subprocess.PIPE,
                     stdout=subprocess.DEVNULL,
                     stderr=subprocess.DEVNULL,
-                    creationflags=0x08000000,  # CREATE_NO_WINDOW
+                    creationflags=0x08000000
+                    if os.name == "nt"
+                    else 0,  # CREATE_NO_WINDOW; tests fake Windows elsewhere
                 )
             except OSError:
                 self._awake = None  # wsl.exe missing: the command that follows says so
