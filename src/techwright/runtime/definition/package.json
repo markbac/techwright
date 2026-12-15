@@ -4,7 +4,7 @@
   "description": "Node diagram and API documentation tools installed into the techwright tool image",
   "dependencies": {
     "@mermaid-js/mermaid-cli": "12.0.0",
-    "markdownlint-cli2": "0.23.2",
+    "markdownlint-cli2": "0.23.3",
     "puppeteer": "25.12.0",
     "wavedrom-cli": "3.2.0",
     "bytefield-svg": "1.11.0",
@@ -33,6 +33,11 @@
     "puppeteer": false
   },
   "overrides": {
-    "mermaid": "12.1.0"
+    "mermaid": "12.1.0",
+    "form-data": "3.0.5",
+    "jsonpath-plus": "10.4.0",
+    "simple-git": "4.3.0",
+    "smol-toml": "1.9.1",
+    "tar": "8.1.8"
   }
 }
