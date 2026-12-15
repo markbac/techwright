@@ -75,6 +75,21 @@ def test_the_node_and_python_pins_are_exact():
         assert re.fullmatch(r"\d+\.\d+\.\d+", version), f"{name} {version}"
 
 
+def test_the_node_lock_file_matches_package_json():
+    # The Dockerfile runs npm ci, which stops when package-lock.json does not match package.json: after a change
+    # to package.json, run `npm install --package-lock-only --ignore-scripts` beside it.
+    import json
+
+    package = json.loads((REAL / "package.json").read_text(encoding="utf-8"))
+    lock = json.loads((REAL / "package-lock.json").read_text(encoding="utf-8"))
+    assert lock["lockfileVersion"] == 3
+    assert lock["packages"][""]["dependencies"] == package["dependencies"]
+    for name, version in package["dependencies"].items():
+        assert lock["packages"][f"node_modules/{name}"]["version"] == version, name
+    for name, version in package.get("overrides", {}).items():
+        assert lock["packages"][f"node_modules/{name}"]["version"] == version, name
+
+
 def test_the_image_has_mermaid_cli_12_and_the_puppeteer_it_needs():
     import json
 
