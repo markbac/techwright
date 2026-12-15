@@ -40,6 +40,7 @@ class Connection(Channel):
     def __init__(self, websocket, path: str, user: User, can_edit: bool, room: Room) -> None:
         self.websocket, self._path, self.user, self.can_edit, self.room = websocket, path, user, can_edit, room
         self.lock = anyio.Lock()
+        self.closed = False  # once closed, what the room still sends this browser is dropped
 
     @property
     def path(self) -> str:
@@ -47,7 +48,12 @@ class Connection(Channel):
 
     async def send(self, message: bytes) -> None:
         async with self.lock:
-            await self.websocket.send_bytes(message)
+            if self.closed:
+                return
+            try:
+                await self.websocket.send_bytes(message)
+            except Exception:  # the browser went, or the socket was closed as stale, as the room sent to it
+                self.closed = True
 
     async def recv(self) -> bytes:
         return bytes(await self.websocket.receive_bytes())
@@ -57,13 +63,16 @@ class Connection(Channel):
             try:
                 message = await self.recv()
             except Exception:
+                self.closed = True
                 raise StopAsyncIteration() from None
             edit = len(message) > 1 and message[0] == YMessageType.SYNC and message[1] in (
                 YSyncMessageType.SYNC_STEP2, YSyncMessageType.SYNC_UPDATE)  # fmt: skip
             if edit and not self.can_edit:
                 continue  # a reader's edit: dropped, so it reaches no one
             if edit and _epoch(message) not in (None, self.room.epoch):
-                logger.info(f"{self.user.login} sent {self._path} of an earlier room: opened again, not merged")
+                logger.info(f"{self._path}: a page still had it from before the server started, so it reloads the "
+                            "file instead of merging that old copy")  # fmt: skip
+                self.closed = True
                 try:
                     await self.websocket.close(code=STALE)
                 except Exception:  # gone already

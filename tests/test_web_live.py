@@ -188,3 +188,25 @@ def test_a_browser_that_kept_an_earlier_rooms_document_is_refused_not_merged(roo
             fresh.type(8, "More.\n")
             wait(lambda: path.read_text(encoding="utf-8") == "# Guide\nMore.\n")
         assert path.read_text(encoding="utf-8").count("# Guide") == 1
+
+
+def test_what_a_room_sends_a_closed_browser_is_dropped_not_an_error():
+    import anyio
+
+    from techwright.hub.live import Connection
+
+    class Gone:
+        sent = 0
+
+        async def send_bytes(self, message):
+            Gone.sent += 1
+            raise RuntimeError('Cannot call "send" once a close message has been sent.')
+
+    connection = Connection(Gone(), "demo/guide.md", None, True, None)
+
+    async def twice():
+        await connection.send(b"\x00\x02")  # the socket refuses: the connection is closed, quietly
+        await connection.send(b"\x00\x02")  # and nothing more is tried
+
+    anyio.run(twice)
+    assert connection.closed and Gone.sent == 1
