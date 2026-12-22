@@ -142,7 +142,7 @@ def test_the_page_has_the_redesigns_parts():
         assert part in page
     # the colours, light/dark and About come from the Neutralino UI kit (static/nt/), as a "tool" (Lavender)
     assert "--accent: var(--nt-accent)" in (static / "app.css").read_text(encoding="utf-8")
-    assert 'data-nt-appearance' in page and 'data-nt-about' in page and 'class="nt-brand-app">techwright<' in page
+    assert "data-nt-appearance" in page and "data-nt-about" in page and 'class="nt-brand-app">techwright<' in page
     assert (static / "nt" / "nt.css").is_file() and (static / "nt" / "nt.js").is_file()
     logo = (static / "logo.svg").read_text(encoding="utf-8")
     assert logo.startswith("<svg") and "#4f46e5" in logo
