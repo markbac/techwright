@@ -199,6 +199,11 @@ def test_the_page_and_its_assets(client):
         client.get("/static/app.js").headers["content-type"].startswith(("application/javascript", "text/javascript"))
     )
     assert client.get("/static/..%2Fapp.py").status_code == 404
+    assert "Neutralino" in client.get("/static/nt/nt.css").text  # the UI kit
+    assert (
+        client.get("/static/nt/nt.js").headers["content-type"].startswith(("application/javascript", "text/javascript"))
+    )
+    assert client.get("/static/nt/..%2F..%2Fapp.py").status_code == 404
 
 
 # --- jobs, lint and previews ------------------------------------------------------------------------

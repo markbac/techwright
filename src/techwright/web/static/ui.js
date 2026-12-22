@@ -244,7 +244,7 @@ function commands() {
   const list = [
     ["New project…", () => newProject()], ["Clone a project from Git…", () => cloneProject()], ["Add the example projects…", () => addExamples()],
     ["Help: the user guide", () => openHelp()], ["Keyboard shortcuts", () => showShortcuts()],
-    [store.get("reading", false) ? "Show the editor" : "Read: hide the editor", () => setReading(!store.get("reading", false))], ["Light or dark", () => $("#theme-toggle").click()],
+    [store.get("reading", false) ? "Show the editor" : "Read: hide the editor", () => setReading(!store.get("reading", false))], ["Light or dark", () => toggleTheme()],
     ["The library of approved documents", () => (location.href = "/library")], ["Today's page", () => openToday()], ["Capture a note…", () => captureNote()],
     ["Search every page", () => { showSide("search"); $("#search-input").focus(); }], ["Open tasks", () => { showSide("tasks"); showTasks(); }],
   ];

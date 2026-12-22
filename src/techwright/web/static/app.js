@@ -1174,15 +1174,18 @@ function splitters() {
   });
 }
 
+// Light or dark, the colour and the spacing are the Neutralino UI kit's (nt/nt.js): ◐ opens its Appearance panel.
 function theme() {
-  const apply = (value) => { if (value) document.documentElement.dataset.theme = value; else delete document.documentElement.dataset.theme; };
-  apply(store.get("theme", null));
-  $("#theme-toggle").addEventListener("click", () => {
-    const dark = document.documentElement.dataset.theme ? document.documentElement.dataset.theme === "dark" : matchMedia("(prefers-color-scheme: dark)").matches;
-    const next = dark ? "light" : "dark";
-    store.set("theme", next); apply(next);
-    applyPreviewTheme();
-  });
+  // A choice made before the kit came in is carried over once
+  const old = store.get("theme", null);
+  if (old && window.NT) {
+    try { if (!localStorage.getItem("nt-ui-prefs")) window.NT.set({ mode: old }); localStorage.removeItem("techwright.theme"); } catch { /* private window */ }
+  }
+  addEventListener("nt-theme-change", applyPreviewTheme);
+}
+// Light or dark at once (Find anything), without opening the Appearance panel
+function toggleTheme() {
+  if (window.NT) window.NT.set({ mode: appDark() ? "light" : "dark" });
 }
 
 // --- start -----------------------------------------------------------------------------------
@@ -1199,6 +1202,7 @@ $("#refresh").addEventListener("click", () => loadProjects().catch(fail));
   try {
     info = await api("GET", "/api/info");
     $("#version").textContent = "v" + info.version;
+    document.querySelector('meta[name="nt-app-version"]')?.setAttribute("content", info.version);
     buildConvertMenu();
     applyPreviewTheme();
     await loadProjects();

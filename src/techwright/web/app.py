@@ -339,9 +339,17 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
 
     @app.get("/static/{name}")
     def asset(name: str):
+        return _asset(static, name)
+
+    @app.get("/static/nt/{name}")
+    def kit_asset(name: str):
+        """The Neutralino UI kit (static/nt/): the shared look, light and dark, Appearance and About."""
+        return _asset(static.joinpath("nt"), name)
+
+    def _asset(folder, name: str):
         if "/" in name or "\\" in name or name.startswith("."):
             return Response(status_code=404)
-        item = static.joinpath(name)
+        item = folder.joinpath(name)
         if not item.is_file():
             return Response(status_code=404)
         kind = mimetypes.guess_type(name)[0] or "application/octet-stream"

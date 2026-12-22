@@ -1,15 +1,19 @@
 <!doctype html>
-<html lang="en">
+<html lang="en-GB" data-app-type="tool">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>techwright</title>
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<meta name="description" content="Write technical documentation in Markdown and turn it into Word, PowerPoint, PDF, HTML and web sites.">
+<meta name="nt-app-version" content="">
+<link rel="stylesheet" href="/static/nt/nt.css">
+<script src="/static/nt/nt.js"></script>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
 <header class="top">
-  <div class="brand"><img class="logo" src="/static/logo.svg" alt="">techwright <span class="brand-version" id="version"></span></div>
+  <div class="brand nt-brand"><img class="logo" src="/static/logo.svg" alt=""><span class="nt-brand-app">techwright</span> <span class="brand-version" id="version"></span></div>
   <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
   <div class="spacer"></div>
   <button class="find-anything" id="find-anything" title="Pages and commands (Ctrl+K)"><span class="ico-search"></span> Find anything <kbd>Ctrl K</kbd></button>
@@ -24,7 +28,8 @@
     <div class="menu right" id="user-menu" hidden></div>
   </div>
   <button class="ghost" id="help-button" title="Help: the user guide (F1)">?</button>
-  <button class="ghost" id="theme-toggle" title="Light or dark">◐</button>
+  <button class="ghost" id="theme-toggle" data-nt-appearance aria-label="Appearance" title="Appearance: light or dark, colour, spacing">◐</button>
+  <button class="ghost nt-suite-mark" id="about-mark" data-nt-about aria-label="About" title="About"><svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8.5 25V7l5.1 5.6M23.5 7v18l-5.1-5.6" /><circle cx="16" cy="16" r="3.4" /><ellipse cx="16" cy="16" rx="13.4" ry="5" transform="rotate(-24 16 16)" stroke="var(--nt-accent)" stroke-width="1.8" /></svg></button>
 </header>
 
 <main class="layout" id="layout">
