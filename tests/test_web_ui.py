@@ -140,12 +140,17 @@ def test_the_page_has_the_redesigns_parts():
         'id="more-button"',
     ):
         assert part in page
-    assert "--accent: #4f46e5" in (static / "app.css").read_text(encoding="utf-8")  # indigo
+    # the colours, light/dark and About come from the Neutralino UI kit (static/nt/), as a "tool" (Lavender)
+    assert "--accent: var(--nt-accent)" in (static / "app.css").read_text(encoding="utf-8")
+    assert 'data-nt-appearance' in page and 'data-nt-about' in page and 'class="nt-brand-app">techwright<' in page
+    assert (static / "nt" / "nt.css").is_file() and (static / "nt" / "nt.js").is_file()
     logo = (static / "logo.svg").read_text(encoding="utf-8")
     assert logo.startswith("<svg") and "#4f46e5" in logo
     for name in ("index.html", "login.html", "library.html", "capture.html"):  # the logo, and as the tab's icon
         html = (static / name).read_text(encoding="utf-8")
         assert 'href="/static/logo.svg"' in html and 'class="logo" src="/static/logo.svg"' in html
+        assert 'data-app-type="tool"' in html and '<script src="/static/nt/nt.js"></script>' in html
+        assert html.index("/static/nt/nt.css") < html.index("/static/app.css")  # the app's rules come after the kit's
 
 
 def test_deleting_a_whole_project_succeeds_and_forgets_its_pages(root):
