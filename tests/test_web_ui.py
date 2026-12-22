@@ -129,6 +129,8 @@ def test_the_page_has_the_redesigns_parts():
     for part in (
         'id="find-anything"',
         'id="help-button"',
+        '<meta name="nt-app-help" content="#help-button">',
+        '<template id="nt-about-more">',
         'id="status-bar"',
         'data-group="changes"',
         'data-body="help"',
@@ -212,3 +214,9 @@ def test_source_word_and_pdf_files_each_open_in_their_own_view(root):
     assert "const BINARY" in page and "isPdf(path)" in page and "isWord(path)" in page
     viewer = client.get("/static/docx.js")  # the Word viewer, a bundle of its own loaded when a .docx is opened
     assert viewer.status_code == 200 and "techwrightDocx" in viewer.text
+
+
+def test_info_gives_the_versions_date_for_about(root):
+    with server(root) as client:
+        date = client.get("/api/info").json()["version_date"]
+    assert datetime.date.fromisoformat(date) <= datetime.date.today()
