@@ -1203,6 +1203,7 @@ $("#refresh").addEventListener("click", () => loadProjects().catch(fail));
     info = await api("GET", "/api/info");
     $("#version").textContent = "v" + info.version;
     document.querySelector('meta[name="nt-app-version"]')?.setAttribute("content", info.version);
+    document.querySelector('meta[name="nt-app-date"]')?.setAttribute("content", info.version_date || "");
     buildConvertMenu();
     applyPreviewTheme();
     await loadProjects();

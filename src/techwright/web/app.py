@@ -3,12 +3,15 @@
 from __future__ import annotations
 
 import contextlib
+import datetime
+import functools
 import json
 import logging
 import mimetypes
 import os
 import re
 import secrets
+import subprocess
 import threading
 from dataclasses import dataclass
 from importlib import resources
@@ -184,6 +187,27 @@ def _stop_now() -> None:
     os._exit(0)
 
 
+@functools.cache
+def version_date() -> str:
+    """The date of the running techwright as YYYY-MM-DD, for About: the last commit's in a git checkout,
+    otherwise the day the package was installed (the Docker image's build)."""
+    here = Path(__file__).resolve().parent
+    try:
+        out = subprocess.run(
+            ["git", "log", "-1", "--format=%cs", "--", "."],
+            cwd=here,
+            capture_output=True,
+            text=True,
+            timeout=3,
+            check=False,
+        ).stdout.strip()
+        if re.fullmatch(r"\d{4}-\d{2}-\d{2}", out):
+            return out
+    except (OSError, subprocess.SubprocessError):
+        pass
+    return datetime.date.fromtimestamp((here / "app.py").stat().st_mtime).isoformat()
+
+
 def create_app(settings: Settings, jobs: JobManager | None = None, previews: PreviewManager | None = None) -> FastAPI:
     workspace = Workspace(settings.root)
     jobs = jobs or JobManager(settings.workers, settings.timeout)
@@ -357,7 +381,7 @@ def create_app(settings: Settings, jobs: JobManager | None = None, previews: Pre
 
     @app.get("/api/info")
     def info():
-        return {"version": __version__, "root": str(workspace.root), "convert": {k: v[1] for k, v in CONVERT.items()},
+        return {"version": __version__, "version_date": version_date(), "root": str(workspace.root), "convert": {k: v[1] for k, v in CONVERT.items()},
                 "build_formats": BUILD_FORMATS, "preview_kinds": list(PREVIEW_KINDS)}  # fmt: skip
 
     # --- projects and files --------------------------------------------------------------------

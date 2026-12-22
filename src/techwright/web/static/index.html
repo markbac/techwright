@@ -7,11 +7,20 @@
 <link rel="icon" href="/static/logo.svg" type="image/svg+xml">
 <meta name="description" content="Write technical documentation in Markdown and turn it into Word, PowerPoint, PDF, HTML and web sites.">
 <meta name="nt-app-version" content="">
+<meta name="nt-app-date" content="">
+<meta name="nt-app-help" content="#help-button">
 <link rel="stylesheet" href="/static/nt/nt.css">
 <script src="/static/nt/nt.js"></script>
 <link rel="stylesheet" href="/static/app.css">
 </head>
 <body>
+<template id="nt-about-more">
+  <ul>
+    <li>Projects are kept on this server, each in its own git repository, so every saved change can be seen and restored.</li>
+    <li>Documents are built by a separate tool container on this server.</li>
+    <li>Help: the ? button or <kbd>F1</kbd> opens the user guide.</li>
+  </ul>
+</template>
 <header class="top">
   <div class="brand nt-brand"><img class="logo" src="/static/logo.svg" alt=""><span class="nt-brand-app">techwright</span> <span class="brand-version" id="version"></span></div>
   <nav class="crumbs" id="crumbs" aria-label="Where you are"></nav>
