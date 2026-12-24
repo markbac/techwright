@@ -55,7 +55,7 @@ def root(tmp_path, monkeypatch):
         stub(tmp_path, monkeypatch, name, body)
     demo = tmp_path / "ws" / "demo"
     (demo / "design").mkdir(parents=True)
-    (demo / "flow.mmd").write_text(FLOW, encoding="utf-8")
+    (demo / "flow.mmd").write_text(FLOW, encoding="utf-8", newline="\n")
     (demo / "design" / "order.bpmnt").write_text("start\nend\n", encoding="utf-8")
     (demo / "design" / "bus.wavedrom.json").write_text("{}", encoding="utf-8")
     (demo / "data.json").write_text("{}", encoding="utf-8")
