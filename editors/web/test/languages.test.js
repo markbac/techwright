@@ -22,3 +22,8 @@ test("files known by their whole name are highlighted too", () => {
 test("a file of no known language is plain text, not an error", () => {
   assert.equal(named("notes/readme.unknown"), null);
 });
+
+test("every type of the diagrams page is highlighted in its own file", () => {
+  for (const path of ["a.bpmnt", "a.archt", "a.mmd", "a.mermaid", "a.puml", "a.dot", "a.dsl", "a.wavedrom.json", "a.vl.json", "a.vg.json",
+    "a.ditaa", "a.edn", "a.pikchr", "a.railroad"]) assert.notEqual(named(path), null, path);
+});

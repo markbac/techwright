@@ -1,0 +1,84 @@
+<!doctype html>
+<html lang="en-GB" data-app-type="tool">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Diagrams · techwright</title>
+<link rel="icon" href="/static/logo.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/static/nt/nt.css">
+<script src="/static/nt/nt.js"></script>
+<link rel="stylesheet" href="/static/app.css">
+<link rel="stylesheet" href="/static/diagrams.css">
+</head>
+<body class="diagrams">
+<header class="top">
+  <a class="brand nt-brand" href="/diagrams" title="Every diagram"><img class="logo" src="/static/logo.svg" alt=""><span class="nt-brand-app">techwright</span> diagrams</a>
+  <div class="spacer"></div>
+  <button class="primary" id="new">New diagram</button>
+  <a class="ghost" href="/">Editor</a>
+  <button class="ghost" data-nt-appearance aria-label="Appearance" title="Appearance: light or dark, colour, spacing">◐</button>
+</header>
+
+<main class="d-home" id="home" hidden>
+  <section>
+    <h1>Your diagrams</h1>
+    <input type="search" id="filter" placeholder="Filter by name, project or type" aria-label="Filter the diagrams" autocomplete="off">
+    <div id="files"></div>
+  </section>
+  <section>
+    <h1>Start a new one</h1>
+    <p class="muted">Choose a type. It starts from the example shown, with help on its language beside it.</p>
+    <div class="cards" id="gallery"></div>
+  </section>
+</main>
+
+<main class="d-work" id="work" hidden>
+  <div class="d-bar">
+    <span class="path" id="path"></span>
+    <span class="d-type" id="type"></span>
+    <span class="save-state" id="save-state" role="status"></span>
+    <div class="spacer"></div>
+    <button id="help-toggle" aria-pressed="false" aria-controls="help">Help</button>
+    <button id="mode" hidden></button>
+    <button id="copy-link" title="Copy a link that opens this diagram to view, for people who may read it">Copy view link</button>
+    <button class="primary" id="png">Download PNG</button>
+    <select id="export" aria-label="Download as another format"></select>
+  </div>
+  <div class="d-panes">
+    <section class="d-edit" id="edit" aria-label="Text"><div class="editor-host" id="editor"></div></section>
+    <section class="d-view" aria-label="Drawing">
+      <div class="d-tools">
+        <select id="view" aria-label="View of the model" hidden></select>
+        <span class="muted" id="busy" role="status"></span>
+        <div class="spacer"></div>
+        <span class="muted" id="level"></span>
+        <button class="ghost" id="out" title="Zoom out (−)" aria-label="Zoom out">−</button>
+        <button class="ghost" id="in" title="Zoom in (+)" aria-label="Zoom in">+</button>
+        <button class="ghost" id="fit" title="Fit the window (0)">Fit</button>
+        <button class="ghost" id="actual" title="Actual size (1)">100%</button>
+        <button class="ghost" id="full" title="Over the whole window (F)" aria-pressed="false">Full window</button>
+      </div>
+      <div class="d-stage" id="stage" tabindex="0" aria-label="The drawing: drag to move it, scroll to zoom"><img id="drawing" alt="" draggable="false" hidden></div>
+      <div class="d-problems" id="problems" role="status" hidden></div>
+    </section>
+    <aside class="d-help help" id="help" aria-label="Help on this type" hidden></aside>
+  </div>
+</main>
+
+<dialog id="new-dialog">
+  <form method="dialog" id="new-form">
+    <h2>New diagram</h2>
+    <label>Type <select id="new-kind"></select></label>
+    <p class="muted" id="new-summary"></p>
+    <label>Name <input id="new-name" required maxlength="80" autocomplete="off"></label>
+    <label>Project <select id="new-project"></select></label>
+    <label>Folder <input id="new-folder" placeholder="The project's top folder" autocomplete="off"></label>
+    <p class="error" id="new-error" role="alert"></p>
+    <div class="modal-buttons"><button type="button" id="new-cancel">Cancel</button><button class="primary" type="submit">Create</button></div>
+  </form>
+</dialog>
+<div class="toast" id="toast" role="status" hidden></div>
+<script src="/static/editor.js"></script>
+<script src="/static/diagrams.js"></script>
+</body>
+</html>

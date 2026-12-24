@@ -185,7 +185,8 @@ function extensions(path, handlers, live = null) {
     rectangularSelection(), crosshairCursor(), highlightActiveLine(), highlightSelectionMatches(),
     syntaxHighlighting(classHighlighter), syntaxHighlighting(moreClasses), EditorView.lineWrapping, indentUnit.of("  "), EditorState.tabSize.of(4),
     flashed, languageFor(path),
-    markdown ? [issues, techwrightMarks, directiveHover, followLinks(handlers), techwrightFolding, autocompletion({ override: [snippetSource] })] : autocompletion(),
+    markdown ? [issues, techwrightMarks, directiveHover, followLinks(handlers), techwrightFolding, autocompletion({ override: [snippetSource] })]
+      : [handlers.issues ? issues : [], autocompletion()],
     keymap.of([
       { key: "Mod-s", preventDefault: true, run: () => { handlers.onSave(); return true; } },
       { key: "Tab", run: tab, shift: indentLess },
@@ -231,7 +232,8 @@ function files(transfer, at, handlers, event) {
   return true;
 }
 
-/** An editor in ``host``. ``onChange`` is called when the user changes the shown file, ``onSave`` on Ctrl+S. */
+/** An editor in ``host``. ``onChange`` is called when the user changes the shown file, ``onSave`` on Ctrl+S.
+ * With ``issues``, any file can show issues (setIssues), as the diagrams page's do, not Markdown alone. */
 function create(host, handlers) {
   const view = new EditorView({ parent: host });
   let current = null;

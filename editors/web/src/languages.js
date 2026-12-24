@@ -38,7 +38,7 @@ import { diff } from "@codemirror/legacy-modes/mode/diff";
 import { clojure } from "@codemirror/legacy-modes/mode/clojure";
 import { ruby } from "@codemirror/legacy-modes/mode/ruby";
 import { stex } from "@codemirror/legacy-modes/mode/stex";
-import { diagramLanguage, FENCES } from "./fences.js";
+import { diagramLanguage, FENCES, ruleParser } from "./fences.js";
 import { structurizr, structurizrLanguage } from "./structurizr.js";
 
 const legacy = new Map();
@@ -106,9 +106,35 @@ export function fenceLanguage(info) {
   return NAMED[name] ? NAMED[name]() : null;
 }
 
+// Drawings with no grammar in the VS Code extension, for their own files
+const rule = (match, style) => ({ match, flags: "", style });
+const TEXT = [rule('"(?:[^"\\\\]|\\\\.)*"', "string"), rule("(?<![\\w.])-?\\d+(\\.\\d+)?(px|cm|mm|in|pt|pc|%)?", "number")];
+const DRAWINGS = {
+  pikchr: [
+    rule("(#|//).*$", "comment"), ...TEXT, rule("<->|<-|->", "operator"), rule("^\\s*[A-Z]\\w*(?=\\s*:)", "def"),
+    rule("\\b(arc|arrow|box|circle|cylinder|diamond|dot|ellipse|file|line|move|oval|spline|text)\\b", "keyword"),
+    rule("\\b(above|at|below|bold|center|chop|close|color|dashed|dotted|down|even|fill|fit|from|heading|height|ht|invis|italic|left|ljust|rad|radius|right|rjust|same|then|thick|thickness|thin|to|until|up|wid|width|with)\\b", "attribute"),
+    rule("\\.(n|s|e|w|ne|nw|se|sw|c|start|end)\\b", "atom"),
+  ],
+  railroad: [
+    rule("^\\s*#.*$", "comment"), ...TEXT, rule("\\b(Terminal|NonTerminal|Comment|Skip)\\b", "def"),
+    rule("\\b(Diagram|Sequence|Stack|Choice|HorizontalChoice|MultipleChoice|Optional|OptionalSequence|AlternatingSequence|OneOrMore|ZeroOrMore|Group)\\b", "keyword"),
+  ],
+  ditaa: [
+    rule("\\bc([0-9A-F]{3}|RED|BLU|GRE|PNK|BLK|YEL)\\b", "atom"), rule("\\{(s|d|io|c|o|mo|tr)\\}", "keyword"),
+    rule("[-+|=:/\\\\<>^]+|(?<=\\s)v(?=\\s|$)", "operator"),
+  ],
+};
+const drawings = new Map();
+function drawingLanguage(name) {
+  if (!DRAWINGS[name]) return null;
+  if (!drawings.has(name)) drawings.set(name, StreamLanguage.define(ruleParser("techwright-" + name, DRAWINGS[name])));
+  return drawings.get(name);
+}
+
 // Files written in the languages techwright draws, by suffix
 const DIAGRAM_FILES = { puml: "techwright-plantuml", iuml: "techwright-plantuml", plantuml: "techwright-plantuml",
-  dot: "techwright-dot", gv: "techwright-dot", mmd: "techwright-mermaid", bpmnt: "techwright-bpmnt", archt: "techwright-archt" };
+  dot: "techwright-dot", gv: "techwright-dot", mmd: "techwright-mermaid", mermaid: "techwright-mermaid", bpmnt: "techwright-bpmnt", archt: "techwright-archt" };
 
 /** The language support for a file, by its name: Markdown with techwright's fences, or the file's own. */
 export function languageFor(path) {
@@ -121,6 +147,6 @@ export function languageFor(path) {
   if (suffix === "dsl") return structurizr();  // a Structurizr workspace: with folding of its blocks and snippets
   const name = path.slice(path.lastIndexOf("/") + 1).toLowerCase();
   const language = BY_NAME[name] ? BY_NAME[name]() : DIAGRAM_FILES[suffix] ? diagramLanguage(DIAGRAM_FILES[suffix])
-    : NAMED[suffix] ? NAMED[suffix]() : null;
+    : drawingLanguage(suffix) || (suffix === "edn" ? stream(clojure) : NAMED[suffix] ? NAMED[suffix]() : null);
   return language ? new LanguageSupport(language) : [];
 }

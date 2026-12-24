@@ -74,20 +74,8 @@ def markdown(ws, sources: dict[str, str], name: str) -> str:
     return "\n".join(lines)
 
 
-def build(source: Path, output: Path, runtime: Callable, convert: Callable[[Path, Path], Path]) -> Path:
-    """Write the preview page of ``source`` to ``output``. ``convert(markdown, html)`` builds a document preview."""
-    from techwright.config import ConfigError, find_config, load_config
-
-    config = find_config(source.parent)
-    project = None
-    if config is not None:
-        try:
-            project = load_config(config)
-        except ConfigError:
-            project = None
-    root = project.root if project else source.parent
-    cli_name = project.c4.cli if project else None
-    workspace = workspace_for(source, root)
+def read_views(workspace: Path, root: Path, runtime: Callable, cli_name: str | None):
+    """The model of ``workspace``, and the PlantUML of each of its views by the view's key."""
     cache = root / ".techwright" / "c4"
     try:
         ws = load_workspace(workspace_json(workspace, cache / "json", runtime, cli_name))
@@ -102,6 +90,24 @@ def build(source: Path, output: Path, runtime: Callable, convert: Callable[[Path
         if problem:
             raise ConversionError(f"Error: {problem.file.name} line {problem.line}: {problem.message}") from None
         raise
+    return ws, sources
+
+
+def build(source: Path, output: Path, runtime: Callable, convert: Callable[[Path, Path], Path]) -> Path:
+    """Write the preview page of ``source`` to ``output``. ``convert(markdown, html)`` builds a document preview."""
+    from techwright.config import ConfigError, find_config, load_config
+
+    config = find_config(source.parent)
+    project = None
+    if config is not None:
+        try:
+            project = load_config(config)
+        except ConfigError:
+            project = None
+    root = project.root if project else source.parent
+    cli_name = project.c4.cli if project else None
+    workspace = workspace_for(source, root)
+    ws, sources = read_views(workspace, root, runtime, cli_name)
     with tempfile.TemporaryDirectory(prefix="techwright-c4-preview-") as tmp:
         page = Path(tmp) / f"{workspace.stem}.md"
         page.write_text(markdown(ws, sources, workspace.name), encoding="utf-8")

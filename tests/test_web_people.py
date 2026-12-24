@@ -359,7 +359,7 @@ def test_a_github_user_who_cannot_push_to_a_spaces_repository_is_warned(root, se
 
 def test_the_server_stays_on_this_computer_while_it_has_no_accounts(tmp_path, monkeypatch, capsys):
     monkeypatch.delenv("TECHWRIGHT_WEB_PASSWORD", raising=False)
-    monkeypatch.setattr("uvicorn.run", lambda *a, **k: None)
+    monkeypatch.setattr("uvicorn.Server.run", lambda server: None)
     assert web_cli.run_web(["--root", str(tmp_path / "ws"), "--host", "0.0.0.0", "-q"]) == 2
     assert "Single-user mode is for this computer only" in capsys.readouterr().err
     assert web_cli.run_web(["--root", str(tmp_path / "ws"), "-q"]) == 0
@@ -367,7 +367,7 @@ def test_the_server_stays_on_this_computer_while_it_has_no_accounts(tmp_path, mo
 
 def test_the_old_shared_password_becomes_the_first_admin(tmp_path, monkeypatch):
     monkeypatch.setenv("TECHWRIGHT_WEB_PASSWORD", "the old one")
-    monkeypatch.setattr("uvicorn.run", lambda *a, **k: None)
+    monkeypatch.setattr("uvicorn.Server.run", lambda server: None)
     assert web_cli.run_web(["--root", str(tmp_path / "ws"), "--host", "0.0.0.0", "-q"]) == 0
     admin = Store(hub_file(tmp_path / "ws")).check_password("admin", "the old one")
     assert admin is not None and admin.admin
@@ -376,7 +376,7 @@ def test_the_old_shared_password_becomes_the_first_admin(tmp_path, monkeypatch):
 def test_github_sign_in_needs_both_its_settings(tmp_path, monkeypatch):
     monkeypatch.setenv("TECHWRIGHT_WEB_GITHUB_CLIENT_ID", "id-only")
     monkeypatch.delenv("TECHWRIGHT_WEB_GITHUB_CLIENT_SECRET", raising=False)
-    monkeypatch.setattr("uvicorn.run", lambda *a, **k: None)
+    monkeypatch.setattr("uvicorn.Server.run", lambda server: None)
     assert web_cli.run_web(["--root", str(tmp_path / "ws"), "-q"]) == 2
 
 

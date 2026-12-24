@@ -373,7 +373,7 @@ def test_the_default_port_is_8888(monkeypatch, tmp_path):
 
     seen = {}
     monkeypatch.delenv("TECHWRIGHT_WEB_PORT", raising=False)
-    monkeypatch.setattr("uvicorn.run", lambda app, host, port, log_level: seen.update(host=host, port=port))
+    monkeypatch.setattr("uvicorn.Server.run", lambda s: seen.update(host=s.config.host, port=s.config.port))
     assert web_cli.run_web(["--root", str(tmp_path / "ws"), "-q"]) == 0
     assert seen == {"host": "127.0.0.1", "port": 8888}
 
