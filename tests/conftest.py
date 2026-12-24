@@ -24,6 +24,20 @@ GOLDEN = Path(__file__).parent / "golden"
 AST_GOLDEN = GOLDEN / "ast"
 
 
+@pytest.fixture(scope="session", autouse=True)
+def the_web_server_never_ends_pytest():
+    """A stopping techwright web ends its process with status 0 if that takes over 15 s. Here its process is
+    pytest's own, so the run would stop 15 s after the first server, with the tests left and no failure."""
+    try:
+        from techwright.web import app as web
+    except ImportError:  # the web extra is not installed
+        yield
+        return
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(web, "_stop_now", lambda: None)
+        yield
+
+
 @pytest.fixture(autouse=True)
 def restore_techwright_logger():
     """Undo the logging setup that CLI tests trigger by calling main() in-process.
