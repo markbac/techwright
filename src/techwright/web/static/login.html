@@ -31,7 +31,8 @@ document.getElementById("login").addEventListener("submit", async (event) => {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ login: form.get("login"), password: form.get("password") }),
   });
-  if (response.ok) location.href = "/";
+  const next = new URLSearchParams(location.search).get("next") || "";
+  if (response.ok) location.href = next.startsWith("/diagrams?") ? next : "/";  // a link to one diagram, or the page
   else error.textContent = (await response.json().catch(() => ({}))).error || "Not signed in";
 });
 </script>

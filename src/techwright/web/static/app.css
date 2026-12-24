@@ -522,7 +522,7 @@ button.card:hover { border-color: var(--accent); box-shadow: var(--shadow); }
   .find-anything { min-width: 0; padding: 6px 8px; }
   .find-anything kbd, .find-anything { font-size: 0; }
   .find-anything .ico-search { font-size: 14px; }
-  .top a.ghost[href="/library"], #jobs-badge, #theme-toggle { display: none; }
+  .top a.ghost[href="/library"], .top a.ghost[href="/diagrams"], #jobs-badge, #theme-toggle { display: none; }
   #user-button { max-width: 34vw; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .status-bar { display: none; }  /* Sync is in Find anything, the saved state in the editor bar */
   .phone-nav button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 7px 4px 8px; font-size: 11.5px; position: relative; }

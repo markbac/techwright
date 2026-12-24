@@ -36,6 +36,7 @@ status: Draft
 | FR-170, FR-144 | `diagrams/declarative.py`, `diagrams/registry.py`, `diagrams/tools/*_render.py`, `diagrams/tools/music_render.js`, `runtime/image.py`, `runtime/science/`, `tools_cli.py` | `test_declarative_fences.py`, `test_image.py` |
 | FR-128 | `site/pages.py`, `site/engines.py` | `test_site.py` |
 | FR-140 to FR-143, QR-040 to QR-043 | `runtime/`, `tools_cli.py` | `test_runtime.py`, `test_image.py`, `test_setup.py`, `test_doctor.py`, `test_platform.py` |
+| FR-270 | `web/diagrams.py`, `web/diagram_types/`, `web/static/diagrams.js`, `editors/web/src/languages.js` | `test_web_diagrams.py`, `test_web_editor_browser.py`, `editors/web/test/` |
 | QR-102 | `cli.py`, `slides_cli.py`, `pydoc2docx`, `pydoc2slides`, `pydoclint` | `test_compat.py` |
 | QR-123 | `_logging.py` | `test_logging.py`, `test_logging_policy.py` |
 | QR-103 | `techwright.yml`, `docs/` | `techwright lint docs --strict` and `techwright build` in CI |
@@ -88,6 +89,7 @@ The issues of the repository, as reviewed on 18 October 2026, and the requiremen
 | #247 | Hub phase 6: GitHub Actions: reusable docs workflows, the images on the GitHub Container Registry, webhooks and releases | FR-252 to FR-261 | Done |
 | #249 | Hub phase 7: techwright's own docs as spaces: the user guide in Diátaxis, the architecture in arc42, the requirements, all under document control | FR-262 to FR-268 | Done |
 | #264 | techwright web: a clearer, more colourful page, with Git on view and help built in | FR-269 | Open: phase A is done; phase B (a writing toolbar, lint as you type, a phone layout) is to come |
+| #278 | techwright web: a page for diagrams alone | FR-270 | Done: `/diagrams`, with templates, help, live drawing, problems at their line, a viewer and exports |
 
 ## Closed issues
 

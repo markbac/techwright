@@ -221,3 +221,62 @@ def test_a_new_page_of_a_type_from_the_spaces_blueprint(browser, served):
     page.wait_for_function("() => document.querySelector('.cm-content').innerText.includes('## Before you start')")
     assert errors == []
     page.close()
+
+
+def test_a_diagram_is_made_edited_seen_and_downloaded_on_the_diagrams_page(browser, served):
+    url, root = served
+    page = browser.new_page()
+    errors, outside = [], []
+    page.on("pageerror", lambda error: errors.append(str(error)))
+    page.on("request", lambda r: None if r.url.startswith((url, "blob:", "data:")) else outside.append(r.url))
+
+    def draw(route):  # the tools are not here: a picture, or the error Mermaid gives
+        text = route.request.post_data_json.get("text") or ""
+        issue = {
+            "line": 2,
+            "column": None,
+            "severity": "error",
+            "rule": "mermaid",
+            "message": "Bad",
+            "suggestion": None,
+        }
+        wrong = "WRONG" in text
+        svg = (
+            None
+            if wrong
+            else '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 400 200"><rect width="9" height="9"/></svg>'
+        )
+        route.fulfill(json={"svg": svg, "png": None, "views": [], "error": "Bad" if wrong else None,
+                            "issues": [issue] if wrong else []})  # fmt: skip
+
+    page.route("**/api/diagrams/draw", draw)
+    page.route("**/api/diagrams/example/*", lambda route: route.fulfill(status=404))
+    page.route("**/api/diagrams/export", lambda route: route.fulfill(
+        body=b"png", headers={"content-disposition": "attachment; filename*=UTF-8''order%20flow.png"}))  # fmt: skip
+    page.goto(url + "/diagrams")
+    page.click(".card >> text=Mermaid")
+    page.fill("#new-name", "order flow")
+    page.click("#new-form >> text=Create")
+    page.wait_for_selector("#drawing:not([hidden])")
+    assert (root / "demo" / "order flow.mmd").is_file()
+    assert page.locator(".cm-content .tok-keyword").count() >= 1  # highlighted
+    assert "Flowchart" in page.inner_text("#help")
+    assert page.evaluate("document.getElementById('drawing').naturalWidth") == 400  # its own size, not 300 x 150
+
+    page.click("#actual")
+    assert page.inner_text("#level") == "100%"
+    with page.expect_download() as download:
+        page.click("text=Download PNG")
+    assert download.value.suggested_filename == "order flow.png"
+
+    page.click(".cm-content")
+    page.keyboard.press("Control+End")
+    page.keyboard.type("WRONG")
+    page.wait_for_selector("#problems >> text=Line 2: Bad")
+    assert page.locator(".d-stage.stale").count() == 1  # the last good drawing stays
+
+    page.goto(url + "/diagrams?path=demo%2Forder+flow.mmd&view=1")
+    page.wait_for_selector("#drawing:not([hidden])")
+    assert not page.is_visible("#edit")
+    assert errors == [] and outside == []
+    page.close()

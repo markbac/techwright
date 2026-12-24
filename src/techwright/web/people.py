@@ -16,6 +16,7 @@ import time
 from dataclasses import dataclass, field
 from importlib import resources
 from pathlib import Path
+from urllib.parse import urlencode
 
 from fastapi import FastAPI, Query, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
@@ -34,7 +35,7 @@ COOKIE = "techwright_session"
 STATE_COOKIE = "techwright_github_state"
 # Reachable before signing in. /c4/ is Structurizr Local, let through by its session's token (see arrange.py).
 OPEN_PATHS = ("/healthz", "/login", "/auth/", "/static/", "/c4/", "/hooks/")  # /hooks/: checked by signature
-PAGES = ("/", "/capture", "/library")
+PAGES = ("/", "/capture", "/library", "/diagrams")
 LOGIN = r"^[A-Za-z0-9][A-Za-z0-9._-]{0,38}$"
 
 
@@ -195,7 +196,10 @@ def install(app: FastAPI, people: People) -> None:
             user = people.user(request)
             if user is None:
                 if path in PAGES:  # A page sends the browser to sign in; the API answers 401
-                    return RedirectResponse("/login", 303)
+                    after = ""
+                    if path == "/diagrams" and request.url.query:  # a link to one diagram: back to it once signed in
+                        after = "?" + urlencode({"next": f"{path}?{request.url.query}"})
+                    return RedirectResponse("/login" + after, 303)
                 return JSONResponse({"error": "Sign in first"}, 401)
             request.state.user = user
         response = await call_next(request)

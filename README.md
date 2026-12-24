@@ -37,7 +37,7 @@ The user guide, requirements and architecture are published at **<https://markba
 | `techwright wave` | Add the Wave Terminal sidebar widget that starts a live preview; inside Wave, every `--watch` preview opens in a Wave pane |
 | `techwright tools`, `doctor`, `setup` | Build and check the tool container, and install Docker Engine |
 | `techwright migrate` | Create `techwright.yml` from legacy `createdocs` build files |
-| `techwright web` | Serve techwright in the browser: a project explorer with drag-and-drop upload, an editor with live preview, and convert, build and lint jobs. For you alone, or for a team with accounts, GitHub sign-in, roles and notifications (see [techwright web](docs/user/reference/web.md)). See [deploy/web](deploy/web/README.md) for running it on a Docker server of your own |
+| `techwright web` | Serve techwright in the browser: a project explorer with drag-and-drop upload, an editor with live preview, a page for diagrams alone, and convert, build and lint jobs. For you alone, or for a team with accounts, GitHub sign-in, roles and notifications (see [techwright web](docs/user/reference/web.md)). See [deploy/web](deploy/web/README.md) for running it on a Docker server of your own |
 
 The old commands `py-doc2docx`, `py-doc2slides`, `py-doclint` and `py-c4-exporter` still work and print a one-line note naming their replacement.
 
@@ -59,6 +59,8 @@ A few scientific fences (`molecule`, `smith`, `plasmid` and others) are drawn in
 On Windows, `.\scripts\update.ps1` does all of that in a virtual environment of techwright's own (`.venv`). Run `.\scripts\update.ps1` after every pull: it installs any new dependencies, rebuilds the tool image when it changed, and checks that everything works. When VS Code is there, it also installs or updates the [VS Code extension](editors/vscode/README.md). When Wave Terminal is there, it adds techwright's preview widget to Wave's sidebar (`-NoWave` skips it).
 
 Linux and Windows are supported. See [Installation](docs/user/how-to/install.md) for the tool container, proxies and offline machines.
+
+**With the other dev tools:** [devtools-installer](https://github.com/markbac/devtools-installer) installs and updates techwright on a Windows dev PC, in WSL or in a Windows folder, together with groma, codelens and the rest.
 
 ## Quick start
 

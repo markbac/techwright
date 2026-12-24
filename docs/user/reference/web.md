@@ -175,6 +175,37 @@ The editor is CodeMirror 6, built into the package with techwright's own Markdow
 - **PDF and Word.** A `.pdf` opens in the browser's own PDF viewer, with its pages, search, zoom and printing. A `.docx` is drawn in the page, with its headings, tables, pictures, headers and footers. The Word viewer runs in the browser and loads the first time you open a `.docx`, so nothing is converted on the server. It is close to Word's own layout, not the same: download the file to see it exactly.
 - **Structurizr DSL.** A `.dsl` file has its own highlighting, folding of `{ … }` blocks and snippets, and a diagrams preview. Lint shows the model checks at their lines, **Arrange views** opens Structurizr Local, and its history has **Model changes**. See [In techwright web](../how-to/c4.md#in-techwright-web).
 
+## The diagrams page
+
+`/diagrams` is a page for diagrams alone. Choose **Diagrams** in the header to open it. It lists the diagram files in the projects you can read, and has a gallery with an example of each type.
+
+To start a diagram, choose its type in the gallery or **New diagram**, then give it a name, a project and a folder. It starts from the example shown.
+
+| Type | File |
+|---|---|
+| BPMN process | `.bpmnt` |
+| Architecture sketch | `.archt` |
+| Mermaid | `.mmd` |
+| PlantUML | `.puml` |
+| Graphviz | `.dot` |
+| C4 model (Structurizr) | `.dsl` |
+| Timing diagram (WaveDrom) | `.wavedrom.json` |
+| Charts (Vega-Lite and Vega) | `.vl.json`, `.vg.json` |
+| ASCII drawing (ditaa) | `.ditaa` |
+| Byte layout (bytefield-svg) | `.edn` |
+| Placed drawing (Pikchr) | `.pikchr` |
+| Syntax diagram (railroad) | `.railroad` |
+
+- **The text** is on the left, highlighted for its language. It is saved as you type, and others can edit it with you, as in [live editing](#live-editing).
+- **The drawing** is on the right, and is drawn again when you stop typing. Scroll to zoom, drag to move it, and double-click to fit it. **Full window** (F) shows it over the whole window.
+- **A mistake** is marked at its line and listed under the drawing. The last good drawing stays, faded, until the text is right again. BPMN and architecture diagrams show the codes of their own checks, such as `BT303`.
+- **Help** shows how to write the type that is open, with examples. It is part of techwright, so it works offline.
+- **Download PNG** saves the picture. **Other formats** has SVG and the source text. A BPMN process also saves as BPMN 2.0 (`.bpmn`), and an architecture sketch as an Excalidraw scene (`.excalidraw`).
+
+A Structurizr model has several views, so choose one above the drawing. It is drawn from the saved file, a moment after you stop typing.
+
+**Copy view link** copies a link that opens the diagram to view, with no editor. A person who is signed out signs in first, and the link then opens. The link gives no access of its own: they need the reader role or more in the diagram's space. A reader always sees the diagram this way, and an author can choose **Edit**.
+
 ## Live editing
 
 Everyone who opens a file they may change edits one shared document. What one types reaches the others as they type, with each person's cursor and name in their colour. The editor's bar says **Live**, and who else is there. There is nothing to save: the server writes the document to its file a moment after the last key. The commit names everyone who typed (see [Saving](#saving)).
