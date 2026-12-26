@@ -29,11 +29,12 @@ RESOURCES = Path(__file__).parent / "resources"
 TIMEOUT = 900  # a large document with many pictures can take minutes in XeLaTeX
 DEFAULT_TOC_DEPTH = 3
 INPUT_FORMAT = "markdown+fenced_divs+raw_html+raw_attribute+table_captions+strikeout+task_lists"
+# markers.lua runs before center-div.lua, which opens the div a diagram is in: a caption is looked for beside the div
 FILTERS = {
     "docx": ("listtable.lua", "admonitions.lua", "pagebreak.lua", "widths.lua"),
     "pptx": ("listtable.lua", "admonitions.lua", "pagebreak.lua", "markers.lua"),
     "html": ("listtable.lua", "admonitions.lua", "pagebreak.lua", "markers.lua"),
-    "pdf": ("listtable.lua", "admonitions.lua", "pagebreak.lua", "center-div.lua", "markers.lua"),
+    "pdf": ("listtable.lua", "admonitions.lua", "pagebreak.lua", "markers.lua", "center-div.lua"),
 }
 THEME = RESOURCES / "createdocs.theme"
 

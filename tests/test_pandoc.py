@@ -380,6 +380,33 @@ def test_marker_filter_makes_captions_and_drops_word_only_markers(tmp_path):
     assert "Alone" in html
 
 
+@pytest.mark.skipif(shutil.which("pandoc") is None, reason="pandoc is not installed")
+def test_a_caption_beside_a_diagram_replaces_its_default_label_in_a_pdf(tmp_path):
+    import subprocess
+
+    from techwright.pandoc.engine import FILTERS, INPUT_FORMAT, RESOURCES
+
+    diagram = '::: {style="text-align:center;"}\n![mermaid diagram](d.png)\n:::\n\n'
+    md = tmp_path / "c.md"
+    md.write_text(
+        f"{diagram}[[CAPTION:Figure]] Below it\n\nText.\n\n[[CAPTION:Figure]] Above it\n\n{diagram}", encoding="utf-8"
+    )
+    filters = [f"--lua-filter={RESOURCES / name}" for name in FILTERS["pdf"]]
+    done = subprocess.run(
+        ["pandoc", str(md), f"--from={INPUT_FORMAT}", *filters, "--to=latex"],
+        capture_output=True, text=True, check=True, cwd=tmp_path,
+    )  # fmt: skip
+    assert "\\caption{Below it}" in done.stdout and "\\caption{Above it}" in done.stdout
+    assert "\\caption{mermaid diagram}" not in done.stdout
+    assert done.stdout.count("\\begin{center}") == 2  # and each is still centred
+
+
+def test_captions_are_read_before_the_diagram_divs_are_opened():
+    from techwright.pandoc.engine import FILTERS
+
+    assert FILTERS["pdf"].index("markers.lua") < FILTERS["pdf"].index("center-div.lua")
+
+
 @pytest.mark.parametrize(("banner", "option"), [
     ("pandoc 3.8.2.1", "--syntax-highlighting"), ("pandoc 3.8", "--syntax-highlighting"),
     ("pandoc 3.1.3", "--highlight-style"), ("nonsense", "--syntax-highlighting"),
