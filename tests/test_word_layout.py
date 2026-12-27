@@ -15,6 +15,7 @@ from test_pandoc import png
 
 from techwright.build import build_document
 from techwright.config import load_config
+from techwright.init import Choices, make_project
 from techwright.runtime import Runtime
 
 pytestmark = pytest.mark.skipif(shutil.which("pandoc") is None, reason="pandoc is not installed")
@@ -86,6 +87,7 @@ def built(tmp_path, monkeypatch):
         (out,) = build_document(config, config.documents["g"], runtime=runtime)
         return out
 
+    build.runtime = runtime
     return build
 
 
@@ -140,6 +142,17 @@ def test_each_callout_kind_is_a_box_in_its_own_style(built):
         assert f"Div.{kind}" in used or any(s.startswith(f"Div.{kind}") for s in used), kind
         assert fill in styles, f"{kind} box has no background"
     assert re.search(r'<w:left [^>]*w:val="single"', styles)
+
+
+def test_the_starter_template_adds_no_text_of_its_own(built, tmp_path, caplog):
+    make_project(tmp_path / "new", Choices("Pump", templates=True), runtime=built.runtime)
+    template = tmp_path / "new" / "templates" / "reference.docx"
+    assert "Div.note" in {style.name for style in Document(template).styles}, "the styles are what it is for"
+    with caplog.at_level(logging.WARNING):
+        out = built("docx: {template: new/templates/reference.docx}", sample="# First\n\nThe only text.\n")
+    document = Document(out)
+    assert [p.text for p in document.paragraphs if p.text.strip()] == ["Guide", "First", "The only text."]
+    assert not document.tables and "text in its body" not in caplog.text
 
 
 def test_a_template_without_the_callout_styles_is_told_once(built, tmp_path, caplog):
