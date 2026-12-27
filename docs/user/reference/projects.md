@@ -24,7 +24,7 @@ techwright init docs-project --name "Pump Controller" --c4 --site mkdocs -y
 |---|---|
 | `--name NAME` | The project name (default: the folder name) |
 | `--c4` | `architecture/workspace.dsl`, a C4 model, and a document generated from it |
-| `--templates` | `templates/reference.docx` and `reference.pptx`: pandoc's own, with techwright's callout styles in the Word one. They need the tool container |
+| `--templates` | `templates/reference.docx` and `reference.pptx`: pandoc's own, with techwright's callout styles in the Word one and without its sample text. They need the tool container |
 | `--site mkdocs` or `--site starlight` | A site section in `techwright.yml` and the site project in `site/` |
 | `--blueprint NAME` | The structure of a blueprint: its skeleton pages, the folders of its page types and `blueprint:` in `techwright.yml`. `diataxis`, `para`, or the path of a blueprint folder. See [Blueprints](blueprints.md) |
 | `-y`, `--yes` | Ask nothing: what is not given is left out |

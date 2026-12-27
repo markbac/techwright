@@ -81,7 +81,11 @@ def add_styles(document) -> None:
 
 
 def default_reference(runtime: Runtime, work: Path) -> Path:
-    """Write pandoc's reference.docx with callout styles into ``work`` and return its path."""
+    """Write pandoc's reference.docx with callout styles into ``work`` and return its path.
+
+    Pandoc's file shows each style in a sample paragraph. They are removed: text in a template comes before the
+    document, so a project that uses this file as its template would have them in everything it builds.
+    """
     path = work / "reference.docx"
     runtime.run(
         ["pandoc", "-o", path, "--print-default-data-file", "reference.docx"],
@@ -90,6 +94,8 @@ def default_reference(runtime: Runtime, work: Path) -> Path:
     )
     document = Document(str(path))
     add_styles(document)
+    for element in document.element.body.xpath("./*[not(self::w:sectPr)]"):
+        element.getparent().remove(element)
     document.save(str(path))
     return path
 
