@@ -104,6 +104,7 @@ def test_the_editor_marks_techwright_markdown_and_saves(browser, served):
     page.keyboard.press("Control+End")
     page.keyboard.type("\nnote")
     page.wait_for_selector(".cm-tooltip-autocomplete")
+    page.wait_for_timeout(200)  # CodeMirror ignores Enter for the first 75 ms after the list opens
     page.keyboard.press("Enter")  # the snippet of a note callout
     page.keyboard.type("Saved from the browser")
     page.keyboard.press("Control+s")
