@@ -50,10 +50,23 @@ TIMEOUT = 900
 # A link, or the end of one whose text ends in code: the text after the code starts ](target)
 _LINK = re.compile(r"(?P<lead>(?:!?\[(?:[^\]\\]|\\.)*|\A)\]\()(?P<target><[^>]*>|[^)\s]+)(?P<rest>[^)]*\))")
 _HTML_SRC = re.compile(r'(?P<lead><img\b[^>]*?\bsrc=")(?P<target>[^"]+)(?P<rest>")')
-# Code first (fenced blocks, then inline code of any number of backticks), else a run of text up to the next backtick
+# Code first, else a run of text up to the next backtick or fence. A fence may be indented, or follow the marker of a
+# list item; every line to its end is then indented too. Inline code stays in its paragraph, and an escaped backtick is
+# text: without these, one loose backtick hides the links and pictures of every paragraph up to the next.
 _CODE_OR_TEXT = re.compile(
-    r"(?P<code>^(?P<fence>`{3,}|~{3,})[^\n]*\n.*?^(?P=fence)[ \t]*$|(?P<ticks>`+).+?(?<!`)(?P=ticks)(?!`))|(?P<text>[^`]+|`)",
-    re.MULTILINE | re.DOTALL,
+    r"""(?P<code>
+        ^(?P<indent>[ \t]*)(?P<fence>`{3,}|~{3,})[^\n]*\n
+            (?:[ \t]*\n|(?P=indent)(?=[^\n]*\S)[^\n]*\n)*?
+            (?P=indent)(?P=fence)[ \t]*$
+        |^[ \t]*(?:[-*+]|\d+[.)])[ \t]+(?P<item>`{3,}|~{3,})[^\n]*\n
+            (?:[ \t]*\n|[ \t]+(?=\S)[^\n]*\n)*?
+            [ \t]+(?P=item)[ \t]*$
+        |(?P<ticks>`+)(?!`)(?:(?!\n[ \t]*\n).)+?(?<!`)(?P=ticks)(?!`)
+    )|(?P<text>
+        (?:\\[^\n]|[^`\\\n]|\n(?![ \t]*(?:(?:[-*+]|\d+[.)])[ \t]+)?(?:`{3}|~{3})))+
+        |`+|\\|\n
+    )""",
+    re.MULTILINE | re.DOTALL | re.VERBOSE,
 )
 
 
