@@ -673,6 +673,64 @@ def test_a_link_to_a_file_the_site_does_not_publish_goes_to_it_on_the_web(tmp_pa
     assert "[AD-01](decisions/0001%20first.md#why)" in without
 
 
+def _relinked(tmp_path, markdown: str) -> tuple[str, list[str]]:
+    """The page after its links are pointed at the site, and the pictures copied beside it."""
+    from techwright.site.pages import _relink
+
+    drawn = tmp_path / "drawn.svg"
+    drawn.write_text("<svg/>", encoding="utf-8")
+    page, other = _page("one", "One"), _page("two", "Two")
+    page.source, other.source = tmp_path / "one.md", tmp_path / "two-source.md"
+    page.markdown, page.pictures = markdown, {"diagrams/a.svg": drawn}
+    files: dict = {}
+    text = _relink(page, {other.source.resolve(): other}, "mkdocs", files, tmp_path / "site")
+    return text, [file.name for file in files]
+
+
+LINKED = "![drawn](diagrams/a.svg)\n\nSee [two](two-source.md)."
+
+
+@pytest.mark.parametrize(
+    "before, after",
+    [
+        ("It reads \\`\\`\\`mermaid fences.", "| Fences (\\`\\``mermaid) | `x.puml` |"),  # as pandoc writes them
+        ("A stray ``` in a sentence.", "Another ``` further on."),
+        ("    ```mermaid\n    graph TD\n\n        A --> B", "    ```mermaid\n    graph TD"),  # indented code
+        ("One ` tick.", "One ` more."),
+    ],
+)
+def test_loose_backticks_do_not_hide_the_links_and_pictures_after_them(tmp_path, before, after):
+    text, copied = _relinked(tmp_path, f"{before}\n\n{LINKED}\n\n{after}\n")
+    assert copied == ["a.svg"]
+    assert "[two](two.md)" in text
+
+
+@pytest.mark.parametrize(
+    "code",
+    [
+        "```\n{0}\n\n{0}\n```",
+        "~~~ text\n{0}\n~~~",
+        "- A step:\n\n  ``` text\n  {0}\n\n  {0}\n  ```",  # a fence in a list
+        "1.  ``` text\n    {0}\n\n    {0}\n    ```",  # and one on the line of its number
+        "Write `{0}` or ``{0} ` ``.",
+        "Code `that goes\non {0}` to the next line.",
+    ],
+)
+def test_links_shown_as_code_stay_as_written(tmp_path, code):
+    shown = code.replace("{0}", "[two](two-source.md)")
+    text, _ = _relinked(tmp_path, f"Before.\n\n{shown}\n\n{LINKED}\n")
+    assert shown in text
+    assert text.endswith("See [two](two.md).\n")
+
+
+def test_a_long_page_with_an_unclosed_fence_is_read_quickly(tmp_path):
+    import time
+
+    start = time.monotonic()
+    _relinked(tmp_path, "```\n" + "\n    text ` more\n\n" * 3000)
+    assert time.monotonic() - start < 5
+
+
 def test_site_source_must_be_a_web_address(tmp_path):
     (tmp_path / "a.md").write_text("# A\n", encoding="utf-8")
     base = "documents:\n  a:\n    sources: [a.md]\nsite:\n  engine: mkdocs\n"
