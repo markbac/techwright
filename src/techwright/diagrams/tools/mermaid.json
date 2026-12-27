@@ -1,6 +1,10 @@
 {
   "securityLevel": "loose",
   "theme": "default",
+  "fontFamily": "arial, 'liberation sans', helvetica, sans-serif",
+  "themeVariables": {
+    "fontFamily": "arial, 'liberation sans', helvetica, sans-serif"
+  },
   "flowchart": {
     "useMaxWidth": false
   },

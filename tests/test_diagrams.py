@@ -164,6 +164,13 @@ class TestRegistry:
         package = json.loads((TOOLS.parent.parent / "runtime/definition/package.json").read_text(encoding="utf-8"))
         assert {f"@iconify-json/{p}" for p in names} <= set(package["dependencies"])
 
+    def test_mermaid_asks_for_a_font_the_image_can_measure(self):
+        """The image has Liberation Sans, which is as wide as Arial, but not Mermaid's own Trebuchet: a label measured
+        with another font loses its last letters in a browser that has Trebuchet."""
+        config = json.loads((TOOLS / "mermaid.json").read_text(encoding="utf-8"))
+        for font in (config["fontFamily"], config["themeVariables"]["fontFamily"]):
+            assert font.startswith("arial, 'liberation sans'")
+
     def test_mermaid_keeps_a_small_diagram_at_its_natural_size(self):
         """With useMaxWidth on, mermaid-cli 12 stretches every diagram to --size; off, it only shrinks a larger one."""
         config = json.loads((TOOLS / "mermaid.json").read_text(encoding="utf-8"))
