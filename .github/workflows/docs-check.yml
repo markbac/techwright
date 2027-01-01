@@ -63,7 +63,7 @@ jobs:
       - name: Lint for code scanning
         if: inputs.sarif && github.server_url == 'https://github.com'
         run: techwright lint ${{ steps.folders.outputs.list }} --format sarif --output lint.sarif || true
-      - uses: github/codeql-action/upload-sarif@819595899d1cfe1cc8699600736abce75d59edb3 # v4.39.6
+      - uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c # v4.39.7
         if: inputs.sarif && github.server_url == 'https://github.com' && hashFiles(format('{0}/lint.sarif', inputs.working-directory)) != ''
         with:
           sarif_file: ${{ inputs.working-directory }}/lint.sarif
